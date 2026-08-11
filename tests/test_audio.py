@@ -1,0 +1,84 @@
+import shutil
+
+import pytest
+from mutagen.id3 import ID3
+
+from project_podcast.audio import (
+    build_ffmpeg_command,
+    export_mp3,
+    generate_cover,
+    validate_wav,
+    write_concat_manifest,
+)
+from project_podcast.tts.fake import FakeBackend
+
+
+def test_zero_length_wav_is_rejected(tmp_path):
+    path = tmp_path / "empty.wav"
+    path.write_bytes(b"")
+    result = validate_wav(path)
+    assert result.ok is False
+    assert result.reason
+
+
+def test_valid_fake_wav_is_accepted(tmp_path):
+    path = tmp_path / "voice.wav"
+    FakeBackend().synthesize("你好", "fake-warm", path)
+    result = validate_wav(path)
+    assert result.ok is True
+    assert result.sample_rate == 24_000
+
+
+def test_ffmpeg_command_has_spoken_word_output_settings(tmp_path):
+    command = build_ffmpeg_command(
+        concat_file=tmp_path / "segments.txt",
+        output_file=tmp_path / "episode.mp3",
+        ffmpeg_path="ffmpeg",
+    )
+    joined = " ".join(command)
+    assert "-b:a 112k" in joined
+    assert "loudnorm" in joined
+    assert command[-1].endswith("episode.mp3")
+
+
+def test_concat_manifest_uses_absolute_paths(tmp_path):
+    first = tmp_path / "one.wav"
+    second = tmp_path / "two.wav"
+    first.write_bytes(b"x")
+    second.write_bytes(b"y")
+    manifest = write_concat_manifest([first, second], tmp_path / "segments.txt")
+    text = manifest.read_text(encoding="utf-8")
+    assert str(first.resolve()).replace("\\", "/") in text
+    assert str(second.resolve()).replace("\\", "/") in text
+
+
+def test_cover_is_created_at_podcast_size(tmp_path):
+    cover = generate_cover("Tiny Weather Cache", "睡前了解", "2026-08-11", tmp_path / "cover.png")
+    from PIL import Image
+
+    with Image.open(cover) as image:
+        assert image.size == (1400, 1400)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
+def test_export_creates_mp3_with_title_and_cover(tmp_path):
+    backend = FakeBackend()
+    segments = []
+    for index, text in enumerate(("第一段。", "第二段。")):
+        path = tmp_path / f"{index}.wav"
+        backend.synthesize(text, "fake-warm", path)
+        segments.append(path)
+    cover = generate_cover("Demo", "睡前了解", "2026-08-11", tmp_path / "cover.png")
+    output = export_mp3(
+        segments,
+        tmp_path / "episode.mp3",
+        title="Demo Podcast",
+        project_name="Demo",
+        preset="bedtime",
+        date="2026-08-11",
+        cover_path=cover,
+    )
+    assert output.stat().st_size > 1_000
+    tags = ID3(output)
+    assert str(tags["TIT2"]) == "Demo Podcast"
+    assert tags.getall("APIC")
