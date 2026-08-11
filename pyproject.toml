@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "project-podcast-skill"
 version = "0.1.0"
 description = "Local-first project-to-podcast helpers for a Codex skill"
+license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
   "mutagen>=1.47,<2",
@@ -35,4 +36,3 @@ packages = ["skill/project-podcast/scripts/project_podcast"]
 addopts = "-q"
 testpaths = ["tests"]
 pythonpath = ["skill/project-podcast/scripts"]
-
