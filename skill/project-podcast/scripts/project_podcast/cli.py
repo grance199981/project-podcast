@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from project_podcast.audio import export_mp3, generate_cover, validate_wav
+from project_podcast.config import (
+    ALLOWED_CONTENT,
+    ALLOWED_FORMAT,
+    ALLOWED_STYLE,
+    PRESETS,
+)
+from project_podcast.pronunciation import PronunciationMap
+from project_podcast.scanner import ScanBudget, scan_project
+from project_podcast.segmenter import segment_script
+from project_podcast.tts import get_backend
+from project_podcast.tts.base import generate_voice_previews
+from project_podcast.validation import validate_fact_cards, validate_script
+
+
+class CLIError(Exception):
+    def __init__(self, message: str, exit_code: int) -> None:
+        super().__init__(message)
+        self.exit_code = exit_code
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise CLIError(f"cannot read {path}: {exc}", 2) from exc
+    except json.JSONDecodeError as exc:
+        raise CLIError(f"invalid JSON in {path}: {exc}", 2) from exc
+
+
+def _write_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def _emit(payload: Any) -> None:
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def _command_options(_: argparse.Namespace) -> dict[str, Any]:
+    installed = ["fake"]
+    if importlib.util.find_spec("kokoro") is not None:
+        installed.append("kokoro")
+    return {
+        "default_preset": "bedtime",
+        "presets": PRESETS,
+        "content": sorted(ALLOWED_CONTENT),
+        "styles": sorted(ALLOWED_STYLE),
+        "formats": ["solo", "dialogue"],
+        "installed_backends": installed,
+        "output_formats": ["mp3"],
+    }
+
+
+def _command_scan(args: argparse.Namespace) -> dict[str, Any]:
+    try:
+        result = scan_project(
+            args.project_root,
+            ScanBudget(max_files=args.max_files, max_bytes=args.max_bytes),
+        )
+    except (OSError, ValueError) as exc:
+        raise CLIError(str(exc), 3) from exc
+    payload = result.to_dict()
+    _write_json(args.output_root / "scan.json", payload)
+    return payload
+
+
+def _command_validate_facts(args: argparse.Namespace) -> dict[str, Any]:
+    scan = _read_json(args.scan)
+    facts_payload = _read_json(args.facts)
+    facts = facts_payload.get("facts", []) if isinstance(facts_payload, dict) else facts_payload
+    if not isinstance(facts, list):
+        raise CLIError("facts JSON must be a list or an object containing a facts list", 5)
+    scanned_paths = {
+        source["relative_path"]
+        for source in scan.get("sources", [])
+        if isinstance(source, dict) and isinstance(source.get("relative_path"), str)
+    }
+    errors = validate_fact_cards(facts, scanned_paths=scanned_paths)
+    if errors:
+        raise CLIError("fact validation failed:\n" + "\n".join(errors), 5)
+    return {"valid": True, "fact_count": len(facts)}
+
+
+def _command_validate_script(args: argparse.Namespace) -> dict[str, Any]:
+    payload = _read_json(args.script)
+    segments = payload.get("segments", []) if isinstance(payload, dict) else payload
+    if not isinstance(segments, list):
+        raise CLIError("script JSON must be a list or an object containing a segments list", 5)
+    errors = validate_script(segments, format=args.format)
+    if errors:
+        raise CLIError("script validation failed:\n" + "\n".join(errors), 5)
+    return {"valid": True, "segment_count": len(segments), "format": args.format}
+
+
+def _command_preview(args: argparse.Namespace) -> dict[str, Any]:
+    try:
+        backend = get_backend(args.backend)
+    except RuntimeError as exc:
+        raise CLIError(str(exc), 4) from exc
+    except ValueError as exc:
+        raise CLIError(str(exc), 2) from exc
+    previews = generate_voice_previews(
+        backend,
+        args.project_name,
+        args.output_root,
+        language="zh",
+    )
+    return {
+        "backend": args.backend,
+        "backend_version": backend.version(),
+        "voices": previews,
+        "output_root": str(args.output_root.resolve()),
+    }
+
+
+def _script_segments(path: Path) -> list[dict[str, str]]:
+    payload = _read_json(path)
+    segments = payload.get("segments", []) if isinstance(payload, dict) else payload
+    if not isinstance(segments, list):
+        raise CLIError("script JSON must contain a segment list", 5)
+    return segments
+
+
+def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
+    if args.backend.startswith("cloud") and not args.allow_cloud:
+        raise CLIError("cloud synthesis requires --allow-cloud; no local-to-cloud fallback occurred", 2)
+    script = _script_segments(args.script)
+    errors = validate_script(script, format=args.format)
+    if errors:
+        raise CLIError("script validation failed:\n" + "\n".join(errors), 5)
+    try:
+        backend = get_backend(args.backend)
+    except RuntimeError as exc:
+        raise CLIError(str(exc), 4) from exc
+    except ValueError as exc:
+        raise CLIError(str(exc), 2) from exc
+    pronunciation_path = args.pronunciations
+    pronunciations = PronunciationMap.from_file(pronunciation_path) if pronunciation_path else PronunciationMap({})
+    speaker_names = {segment["speaker"] for segment in script}
+    voice_map = {speaker: args.voice for speaker in speaker_names}
+    segments = segment_script(
+        script,
+        max_chars=args.max_chars,
+        voice_map=voice_map,
+        pronunciation_version=args.pronunciation_version,
+        pronunciations=pronunciations,
+        backend=args.backend,
+        backend_version=backend.version(),
+        speed=args.speed,
+    )
+    segment_directory = args.output_root / "segments"
+    segment_directory.mkdir(parents=True, exist_ok=True)
+    manifest_segments: list[dict[str, Any]] = []
+    for segment in segments:
+        audio_path = segment_directory / f"{segment.ordinal:04d}-{segment.cache_key[:12]}.wav"
+        validation = validate_wav(audio_path)
+        if not validation.ok:
+            try:
+                backend.synthesize(segment.spoken_text, args.voice, audio_path, speed=args.speed)
+            except Exception as exc:
+                raise CLIError(f"synthesis failed for segment {segment.ordinal}: {exc}", 6) from exc
+            validation = validate_wav(audio_path)
+            if not validation.ok:
+                raise CLIError(
+                    f"synthesis produced invalid audio for segment {segment.ordinal}: {validation.reason}",
+                    6,
+                )
+        item = segment.to_dict()
+        item["audio_path"] = str(audio_path.resolve())
+        manifest_segments.append(item)
+    payload = {
+        "backend": args.backend,
+        "backend_version": backend.version(),
+        "voice": args.voice,
+        "segments": manifest_segments,
+    }
+    _write_json(args.output_root / "synthesis.json", payload)
+    return payload
+
+
+def _command_export(args: argparse.Namespace) -> dict[str, Any]:
+    manifest = _read_json(args.manifest)
+    segment_paths = [Path(item["audio_path"]) for item in manifest.get("segments", [])]
+    if not segment_paths:
+        raise CLIError("synthesis manifest contains no segments", 7)
+    cover = args.cover or args.output.with_name("cover.png")
+    if not cover.is_file():
+        generate_cover(args.project_name, args.preset_label, args.date, cover)
+    try:
+        output = export_mp3(
+            segment_paths,
+            args.output,
+            title=args.title,
+            project_name=args.project_name,
+            preset=args.preset,
+            date=args.date,
+            cover_path=cover,
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise CLIError(str(exc), 7) from exc
+    return {"mp3": str(output.resolve()), "cover": str(cover.resolve())}
+
+
+def _command_status(args: argparse.Namespace) -> dict[str, Any]:
+    expected = ("scan.json", "facts.json", "script.json", "synthesis.json")
+    completed = [name.removesuffix(".json") for name in expected if (args.output_root / name).is_file()]
+    mp3_files = sorted(str(path.resolve()) for path in args.output_root.glob("*.mp3"))
+    return {"completed_stages": completed, "mp3_files": mp3_files}
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="project-podcast")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    options = subparsers.add_parser("options")
+    options.set_defaults(handler=_command_options)
+
+    scan = subparsers.add_parser("scan")
+    scan.add_argument("--project-root", type=Path, required=True)
+    scan.add_argument("--output-root", type=Path, required=True)
+    scan.add_argument("--max-files", type=int, default=40)
+    scan.add_argument("--max-bytes", type=int, default=500_000)
+    scan.set_defaults(handler=_command_scan)
+
+    facts = subparsers.add_parser("validate-facts")
+    facts.add_argument("--scan", type=Path, required=True)
+    facts.add_argument("--facts", type=Path, required=True)
+    facts.set_defaults(handler=_command_validate_facts)
+
+    script = subparsers.add_parser("validate-script")
+    script.add_argument("--script", type=Path, required=True)
+    script.add_argument("--format", choices=sorted(ALLOWED_FORMAT), required=True)
+    script.set_defaults(handler=_command_validate_script)
+
+    preview = subparsers.add_parser("preview")
+    preview.add_argument("--backend", required=True)
+    preview.add_argument("--project-name", required=True)
+    preview.add_argument("--output-root", type=Path, required=True)
+    preview.set_defaults(handler=_command_preview)
+
+    synthesize = subparsers.add_parser("synthesize")
+    synthesize.add_argument("--script", type=Path, required=True)
+    synthesize.add_argument("--format", choices=sorted(ALLOWED_FORMAT), required=True)
+    synthesize.add_argument("--backend", required=True)
+    synthesize.add_argument("--voice", required=True)
+    synthesize.add_argument("--output-root", type=Path, required=True)
+    synthesize.add_argument("--speed", type=float, default=1.0)
+    synthesize.add_argument("--max-chars", type=int, default=800)
+    synthesize.add_argument("--pronunciations", type=Path)
+    synthesize.add_argument("--pronunciation-version", default="0")
+    synthesize.add_argument("--allow-cloud", action="store_true")
+    synthesize.set_defaults(handler=_command_synthesize)
+
+    export = subparsers.add_parser("export")
+    export.add_argument("--manifest", type=Path, required=True)
+    export.add_argument("--output", type=Path, required=True)
+    export.add_argument("--title", required=True)
+    export.add_argument("--project-name", required=True)
+    export.add_argument("--preset", required=True)
+    export.add_argument("--preset-label", default="项目播客")
+    export.add_argument("--date", required=True)
+    export.add_argument("--cover", type=Path)
+    export.set_defaults(handler=_command_export)
+
+    status = subparsers.add_parser("status")
+    status.add_argument("--output-root", type=Path, required=True)
+    status.set_defaults(handler=_command_status)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        payload = args.handler(args)
+    except CLIError as exc:
+        print(str(exc), file=sys.stderr)
+        return exc.exit_code
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    _emit(payload)
+    return 0
