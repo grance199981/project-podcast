@@ -1,0 +1,2 @@
+Public architecture description.
+
