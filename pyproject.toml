@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "project-podcast-skill"
+version = "0.1.0"
+description = "Local-first project-to-podcast helpers for a Codex skill"
+requires-python = ">=3.11"
+dependencies = [
+  "mutagen>=1.47,<2",
+  "pathspec>=0.12,<1",
+  "Pillow>=10,<13",
+  "PyYAML>=6,<7",
+]
+
+[project.optional-dependencies]
+kokoro = [
+  "kokoro>=0.9.4,<1",
+  "misaki[zh]>=0.9,<1",
+  "soundfile>=0.12,<1",
+]
+dev = [
+  "pytest>=8,<10",
+  "pytest-cov>=5,<8",
+]
+
+[project.scripts]
+project-podcast = "project_podcast.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["skill/project-podcast/scripts/project_podcast"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+pythonpath = ["skill/project-podcast/scripts"]
+

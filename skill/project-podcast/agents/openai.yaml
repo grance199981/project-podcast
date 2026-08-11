@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Podcast"
+  short_description: "Turn local code projects into private podcasts"
+  default_prompt: "Use $project-podcast to turn the current project into a calm Chinese podcast."
