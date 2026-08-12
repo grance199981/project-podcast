@@ -17,9 +17,11 @@ duration:
   max_minutes: 30
 tts:
   mode: local
-  engine: kokoro
+  speech_strategy: auto
   speed: 0.80
   voice: zm_yunyang
+  english_voice: af_heart
+  melo_voice: ZH
   blend_voice: zm_yunxi,zm_yunjian
   dialogue_host_voice: zf_xiaoyi
   dialogue_guest_voice: zm_yunyang
@@ -28,6 +30,8 @@ output:
 ```
 
 Explicit natural-language instructions override this file.
+
+`tts.speech_strategy` accepts `auto`, `melo-mixed`, `kokoro-bilingual`, or `kokoro-zh`. With `auto`, mixed Chinese-English uses MeloTTS and pure Chinese uses Kokoro. Select `kokoro-bilingual` for maximum English clarity when a slight voice/accent change is acceptable. The original bilingual display text remains unchanged for transcripts and burned subtitles.
 
 ## Pronunciation overrides
 
@@ -67,6 +71,8 @@ ProjectPodcast/
 ├── setup.lock               # setup/repair mutex
 └── logs/                    # redacted setup diagnostics only
 ```
+
+The multi-engine layout also contains `runtimes/melo/`, `models/melo/MeloTTS-Chinese/`, and `models/melo/bert-base-multilingual-uncased/`. Runtime status reports Kokoro and Melo independently. Missing optional Melo components never block pure Chinese Kokoro work, and a selected engine never silently falls back to another engine or to cloud TTS.
 
 `state.json` uses schema version 1 and records runtime versions, model repository/revision/license/path, eight Mandarin voices, preview count, installation and health-check timestamps, and whether the model came from a local import or an explicitly approved download. It is an index only: `runtime-status` also probes the real Python, dependencies, FFmpeg, model files, and every required voice.
 

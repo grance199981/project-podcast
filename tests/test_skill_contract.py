@@ -78,3 +78,19 @@ def test_skill_contains_readable_chinese_instead_of_mojibake():
     text = SKILL.read_text(encoding="utf-8")
     for broken in ("鍏堟彁", "鐫″墠", "鏈湴", "鈫?"):
         assert broken not in text
+
+
+def test_skill_exposes_bilingual_routing_choice_without_silent_fallback():
+    text = SKILL.read_text(encoding="utf-8")
+
+    for phrase in (
+        "MeloTTS",
+        "mixed Chinese-English",
+        "maximum English clarity",
+        "Kokoro bilingual",
+        "no silent fallback",
+        "speech_strategy",
+        "english_voice",
+        "melo_voice",
+    ):
+        assert phrase in text

@@ -14,6 +14,8 @@ The installable skill is in `skill/project-podcast/`. Tests, packaging metadata,
 - Local TTS backend interface and consistent voice previews
 - One current-user runtime and model cache shared by every local project
 - Kokoro adapter that runs offline and refuses silent weight downloads
+- Same-voice MeloTTS Chinese-English synthesis through an isolated Python 3.9 worker
+- Automatic language routing, plus an explicit Kokoro bilingual mode for maximum English clarity
 - FFmpeg MP3 export with loudness normalization, cover, and ID3 metadata
 - Opt-in 1280×720 H.264/AAC cover video with locally burned Chinese subtitles
 - Preset-aware speed: bedtime `0.80`, other presets `1.0`, with `0.7`–`1.2` override
@@ -74,8 +76,10 @@ duration:
   max_minutes: 30
 tts:
   mode: local
-  engine: kokoro
+  speech_strategy: auto
   voice: zm_yunyang
+  english_voice: af_heart
+  melo_voice: ZH
   blend_voice: zm_yunxi,zm_yunjian
   dialogue_host_voice: zf_xiaoyi
   dialogue_guest_voice: zm_yunyang
@@ -85,6 +89,19 @@ output:
 
 Natural-language instructions for the current run have the highest priority.
 MP3 remains the default single delivery file. An explicit subtitle or video request selects one burned-subtitle MP4 instead.
+
+Speech routing choices:
+
+- `auto` (default): pure Chinese uses Kokoro; mixed Chinese-English uses MeloTTS.
+- `melo-mixed`: explicitly keep one MeloTTS voice across Chinese and English.
+- `kokoro-bilingual`: switch between Chinese and English Kokoro voices for maximum English clarity, with a possible slight voice/accent change.
+- `kokoro-zh`: explicitly select Kokoro Mandarin.
+
+Users can change the strategy, English voice, or Melo voice at any time. A missing selected engine stops with an actionable error; there is no silent fallback and no automatic model download.
+
+## Current-user MeloTTS runtime
+
+MeloTTS uses `%LOCALAPPDATA%\ProjectPodcast\runtimes\melo` and pinned local models under `%LOCALAPPDATA%\ProjectPodcast\models\melo`. Dependency installation and model downloads require separate explicit approvals. The mixed-language runtime uses `myshell-ai/MeloTTS-Chinese` plus `google-bert/bert-base-multilingual-uncased` (about 883 MB combined); it does not need the unrelated Chinese RoBERTa model. The worker forces offline mode, redirects upstream hard-coded tokenizer IDs to the approved local model, and blocks unexpected language-model or NLTK downloads.
 
 ## Privacy controls
 

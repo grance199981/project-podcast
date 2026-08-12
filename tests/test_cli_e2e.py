@@ -36,6 +36,17 @@ def test_options_lists_defaults_and_all_choice_dimensions():
     assert "documentary" in payload["styles"]
     assert payload["formats"] == ["solo", "dialogue"]
     assert payload["output_formats"] == ["mp3", "mp4"]
+    assert payload["user_can_choose"] is True
+    strategies = {item["id"]: item for item in payload["speech_strategies"]}
+    assert set(strategies) == {
+        "auto",
+        "melo-mixed",
+        "kokoro-bilingual",
+        "kokoro-zh",
+    }
+    assert strategies["auto"]["default_for"] == "automatic language routing"
+    assert "trade_off" in strategies["melo-mixed"]
+    assert set(payload["engines"]) == {"kokoro", "melo"}
 
 
 def test_preview_uses_fake_local_backend(tmp_path):
@@ -47,10 +58,13 @@ def test_preview_uses_fake_local_backend(tmp_path):
         "Demo",
         "--output-root",
         str(tmp_path),
+        "--language",
+        "zh",
     )
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert len(payload["voices"]) == 2
+    assert payload["language"] == "zh"
 
 
 def test_validate_facts_returns_exit_five_for_unscanned_source(tmp_path):

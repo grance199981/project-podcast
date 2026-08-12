@@ -31,6 +31,19 @@ The bedtime preset uses speed `0.80`. Other presets use `1.0`. If the user menti
 
 Current user voice preferences are: solo `zm_yunyang`; blended solo `zm_yunxi,zm_yunjian`; dialogue host `zf_xiaoyi` with guest `zm_yunyang`. Explicit instructions override these values.
 
+## Bilingual speech routing
+
+Users always retain the choice of speech engine and voice strategy. The default is convenience, not a restriction:
+
+- `auto` is the default. Pure Chinese uses Kokoro Yunyang; mixed Chinese-English uses the same-voice MeloTTS `ZH` voice.
+- `melo-mixed` explicitly selects MeloTTS for mixed Chinese-English and favors voice continuity.
+- `kokoro-bilingual` selects Kokoro bilingual Chinese/English voice switching for maximum English clarity. The default pair is `zm_yunyang|af_heart`; a slight voice or accent change can occur at language boundaries.
+- `kokoro-zh` explicitly keeps pure Chinese on Kokoro.
+
+If the user asks to switch, compare every relevant strategy instead of showing only the default. Advanced overrides are `speech_strategy`, `english_voice`, and `melo_voice`; a current natural-language request has highest priority. Voice preview supports `zh` and `mixed-zh-en`, and the mixed sample includes representative project terms.
+
+There is no silent fallback. If the selected local engine, frontend, voice, or model is unavailable, preserve upstream artifacts and stop with an actionable message. Never switch engines, download another language model, or use cloud TTS without the matching explicit user choice and approval.
+
 - If the user asks to change, compare, customize, or see choices, show every option relevant to that dimension.
 - Preserve all unchanged dimensions when changing one value.
 - Interpret natural language. Do not require internal parameter names.
@@ -81,6 +94,8 @@ Run `runtime-status` before requesting any TTS installation. The current-user ru
 - 不得安装到当前项目 as a fallback. Do not use the current project's Python package state to decide whether the shared runtime exists.
 - Reuse `%LOCALAPPDATA%\ProjectPodcast\voice-previews` when the user wants to select a voice. Regenerate previews only when the user requests new voices.
 - Dependency installation and model download are separate approvals. A local model import does not authorize network access.
+- Inspect Kokoro and MeloTTS independently. Pure Chinese work does not require MeloTTS, while mixed Chinese-English `auto` requires MeloTTS to be ready.
+- MeloTTS dependencies and its two pinned model repositories use separate approval gates. A ready shared Melo runtime is reused by all projects without repeat approval.
 
 ### 2. Resolve settings and output directory
 

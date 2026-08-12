@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -17,6 +16,8 @@ from project_podcast.config import (
 from project_podcast.pronunciation import PronunciationMap
 from project_podcast.language import analyze_language
 from project_podcast.routing import SpeechStrategy, resolve_speech_route
+from project_podcast.runtime_paths import RuntimeLayout
+from project_podcast.runtime_status import inspect_runtime
 from project_podcast.scanner import ScanBudget, scan_project
 from project_podcast.segmenter import segment_script
 from project_podcast.subtitles import build_caption_cues, write_srt
@@ -52,10 +53,16 @@ def _emit(payload: Any) -> None:
 
 
 def _command_options(_: argparse.Namespace) -> dict[str, Any]:
-    installed = ["fake"]
-    if importlib.util.find_spec("kokoro") is not None:
-        installed.append("kokoro")
+    runtime = inspect_runtime(RuntimeLayout.resolve())
+    engines = {
+        name: {"status": engine.status, "action": engine.action}
+        for name, engine in runtime.engines.items()
+    }
+    installed = [
+        name for name, engine in runtime.engines.items() if engine.status == "ready"
+    ]
     return {
+        "user_can_choose": True,
         "default_preset": "bedtime",
         "presets": PRESETS,
         "content": sorted(ALLOWED_CONTENT),
@@ -63,6 +70,41 @@ def _command_options(_: argparse.Namespace) -> dict[str, Any]:
         "formats": ["solo", "dialogue"],
         "installed_backends": installed,
         "output_formats": ["mp3", "mp4"],
+        "engines": engines,
+        "speech_strategies": [
+            {
+                "id": "auto",
+                "default_for": "automatic language routing",
+                "behavior": "mixed Chinese-English uses MeloTTS; Chinese uses Kokoro",
+                "trade_off": "best default balance with no silent fallback",
+            },
+            {
+                "id": "melo-mixed",
+                "default_for": "mixed Chinese-English",
+                "behavior": "one MeloTTS voice speaks both languages",
+                "trade_off": "smooth continuity; English is below dedicated English Kokoro",
+            },
+            {
+                "id": "kokoro-bilingual",
+                "default_for": "maximum English clarity",
+                "behavior": "Kokoro switches between Chinese and English voices",
+                "trade_off": "clearer English with a slight voice or accent change",
+            },
+            {
+                "id": "kokoro-zh",
+                "default_for": "pure Chinese",
+                "behavior": "Kokoro Yunyang Mandarin voice",
+                "trade_off": "not intended for mixed English phrases",
+            },
+        ],
+        "voices": {
+            "melo": ["ZH"],
+            "kokoro_zh": [
+                "zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi",
+                "zm_yunxi", "zm_yunjian", "zm_yunxia", "zm_yunyang",
+            ],
+            "kokoro_en": ["af_heart", "af_bella", "am_fenrir"],
+        },
     }
 
 
@@ -118,13 +160,14 @@ def _command_preview(args: argparse.Namespace) -> dict[str, Any]:
         backend,
         args.project_name,
         args.output_root,
-        language="zh",
+        language=args.language,
     )
     return {
         "backend": args.backend,
         "backend_version": backend.version(),
         "voices": previews,
         "output_root": str(args.output_root.resolve()),
+        "language": args.language,
     }
 
 
@@ -321,6 +364,7 @@ def _build_parser() -> argparse.ArgumentParser:
     preview.add_argument("--backend", required=True)
     preview.add_argument("--project-name", required=True)
     preview.add_argument("--output-root", type=Path, required=True)
+    preview.add_argument("--language", choices=("zh", "mixed-zh-en"), default="zh")
     preview.set_defaults(handler=_command_preview)
 
     synthesize = subparsers.add_parser("synthesize")

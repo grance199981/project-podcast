@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from project_podcast.tts import get_backend
-from project_podcast.tts.base import generate_voice_previews
+from project_podcast.tts.base import PREVIEW_TEMPLATES, generate_voice_previews
 from project_podcast.tts.fake import FakeBackend
 from project_podcast.tts.kokoro import ENGLISH_VOICES, KOKORO_VOICES, KokoroBackend
 
@@ -48,6 +48,13 @@ def test_preview_uses_same_text_for_every_voice(tmp_path):
     assert [item["voice_id"] for item in previews] == ["fake-warm", "fake-clear"]
     assert all((tmp_path / item["filename"]).is_file() for item in previews)
     assert backend.synthesis_texts[0] == backend.synthesis_texts[1]
+
+
+def test_mixed_preview_contains_representative_project_terms():
+    sample = PREVIEW_TEMPLATES["mixed-zh-en"]
+
+    for phrase in ("OverLock Spiking Transformer", "Temporal Query", "Q/K/V"):
+        assert phrase in sample
 
 
 def test_kokoro_missing_extra_points_to_global_setup(monkeypatch, tmp_path):

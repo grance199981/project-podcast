@@ -6,10 +6,16 @@ from pathlib import Path
 from project_podcast.models import BackendCapabilities, VoiceInfo
 
 
-PREVIEW_TEMPLATE = (
-    "你好，这是项目播客音色试听。我们将介绍 {project_name}、API、JSON，"
-    "以及版本二点一点零。"
-)
+PREVIEW_TEMPLATES = {
+    "zh": (
+        "你好，这是项目播客音色试听。我们将介绍 {project_name}、API、JSON，"
+        "以及版本二点一点零。"
+    ),
+    "mixed-zh-en": (
+        "你好，这是 {project_name} 的中英混合音色试听。这个项目使用 "
+        "OverLock Spiking Transformer、Temporal Query，以及 Q/K/V。"
+    ),
+}
 
 
 class TTSBackend(ABC):
@@ -45,7 +51,11 @@ def generate_voice_previews(
     language: str = "zh",
 ) -> list[dict[str, str]]:
     output_directory.mkdir(parents=True, exist_ok=True)
-    sample = PREVIEW_TEMPLATE.format(project_name=project_name)
+    try:
+        template = PREVIEW_TEMPLATES[language]
+    except KeyError as exc:
+        raise ValueError(f"unsupported preview language: {language}") from exc
+    sample = template.format(project_name=project_name)
     previews: list[dict[str, str]] = []
     for index, voice in enumerate(backend.list_voices(language), start=1):
         trait = voice.traits[0] if voice.traits else "voice"
