@@ -6,7 +6,7 @@ import pytest
 from project_podcast.tts import get_backend
 from project_podcast.tts.base import generate_voice_previews
 from project_podcast.tts.fake import FakeBackend
-from project_podcast.tts.kokoro import KokoroBackend
+from project_podcast.tts.kokoro import KOKORO_VOICES, KokoroBackend
 
 
 def test_fake_backend_lists_two_local_voices():
@@ -48,3 +48,16 @@ def test_kokoro_missing_extra_has_actionable_error(monkeypatch):
     monkeypatch.setattr(importlib.util, "find_spec", fake_find_spec)
     with pytest.raises(RuntimeError, match=r"\.\[kokoro\]"):
         KokoroBackend()
+
+
+def test_kokoro_catalog_contains_all_eight_mandarin_voices():
+    assert [voice.id for voice in KOKORO_VOICES] == [
+        "zf_xiaobei",
+        "zf_xiaoni",
+        "zf_xiaoxiao",
+        "zf_xiaoyi",
+        "zm_yunxi",
+        "zm_yunjian",
+        "zm_yunxia",
+        "zm_yunyang",
+    ]

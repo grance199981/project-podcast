@@ -12,8 +12,12 @@ from project_podcast.tts.base import TTSBackend
 KOKORO_VOICES = (
     VoiceInfo("zf_xiaobei", "Xiaobei", "zh", ("warm", "female"), True),
     VoiceInfo("zf_xiaoni", "Xiaoni", "zh", ("clear", "female"), True),
+    VoiceInfo("zf_xiaoxiao", "Xiaoxiao", "zh", ("bright", "female"), True),
+    VoiceInfo("zf_xiaoyi", "Xiaoyi", "zh", ("gentle", "female"), True),
     VoiceInfo("zm_yunxi", "Yunxi", "zh", ("friendly", "male"), True),
     VoiceInfo("zm_yunjian", "Yunjian", "zh", ("deep", "male"), True),
+    VoiceInfo("zm_yunxia", "Yunxia", "zh", ("steady", "male"), True),
+    VoiceInfo("zm_yunyang", "Yunyang", "zh", ("energetic", "male"), True),
 )
 
 
@@ -55,7 +59,9 @@ class KokoroBackend(TTSBackend):
         *,
         speed: float = 1.0,
     ) -> Path:
-        if voice_id not in {voice.id for voice in KOKORO_VOICES}:
+        selected_voices = voice_id.split(",")
+        allowed_voices = {voice.id for voice in KOKORO_VOICES}
+        if not selected_voices or any(voice not in allowed_voices for voice in selected_voices):
             raise ValueError(f"unknown Kokoro Mandarin voice: {voice_id}")
         previous = os.environ.get("HF_HUB_OFFLINE")
         os.environ["HF_HUB_OFFLINE"] = "1"
