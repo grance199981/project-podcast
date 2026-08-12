@@ -17,6 +17,9 @@ def test_defaults_resolve_to_bedtime_local_solo():
     assert resolved.blend_voice == "zm_yunxi,zm_yunjian"
     assert resolved.dialogue_host_voice == "zf_xiaoyi"
     assert resolved.dialogue_guest_voice == "zm_yunyang"
+    assert resolved.speech_strategy == "auto"
+    assert resolved.english_voice == "af_heart"
+    assert resolved.melo_voice == "ZH"
 
 
 def test_explicit_dimension_override_preserves_other_defaults():
@@ -34,6 +37,21 @@ def test_precedence_request_over_project_over_user():
     )
     assert resolved.style == "rigorous"
     assert resolved.format == "solo"
+
+
+def test_speech_strategy_precedence_request_over_project_over_user():
+    resolved = resolve_config(
+        user_config={"speech_strategy": "kokoro-zh"},
+        project_config={"speech_strategy": "melo-mixed"},
+        request_overrides={"speech_strategy": "kokoro-bilingual"},
+    )
+
+    assert resolved.speech_strategy == "kokoro-bilingual"
+
+
+def test_unknown_speech_strategy_is_rejected():
+    with pytest.raises(ValueError, match="speech strategy"):
+        resolve_config(request_overrides={"speech_strategy": "guess"})
 
 
 def test_preset_expands_before_explicit_overrides():

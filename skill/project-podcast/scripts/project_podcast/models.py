@@ -20,7 +20,10 @@ class ResolvedConfig(Serializable):
     max_minutes: int = 30
     tts_mode: str = "local"
     tts_engine: str = "kokoro"
+    speech_strategy: str = "auto"
     voice: str | None = "zm_yunyang"
+    english_voice: str | None = "af_heart"
+    melo_voice: str | None = "ZH"
     blend_voice: str | None = "zm_yunxi,zm_yunjian"
     dialogue_host_voice: str | None = "zf_xiaoyi"
     dialogue_guest_voice: str | None = "zm_yunyang"

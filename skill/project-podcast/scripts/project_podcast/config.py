@@ -20,6 +20,12 @@ ALLOWED_STYLE = {"calm", "friendly", "humorous", "rigorous", "energetic", "docum
 ALLOWED_FORMAT = {"solo", "dialogue"}
 ALLOWED_TTS_MODE = {"local", "cloud"}
 ALLOWED_OUTPUT = {"mp3", "mp4"}
+ALLOWED_SPEECH_STRATEGY = {
+    "auto",
+    "melo-mixed",
+    "kokoro-bilingual",
+    "kokoro-zh",
+}
 
 
 def _copy_values(values: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -60,6 +66,8 @@ def resolve_config(
         raise ValueError(f"invalid TTS mode: {resolved['tts_mode']}")
     if resolved["output_format"] not in ALLOWED_OUTPUT:
         raise ValueError(f"invalid output format: {resolved['output_format']}")
+    if resolved["speech_strategy"] not in ALLOWED_SPEECH_STRATEGY:
+        raise ValueError(f"invalid speech strategy: {resolved['speech_strategy']}")
     if resolved["tts_mode"] == "cloud" and request.get("tts_mode") != "cloud":
         raise ValueError("cloud TTS requires an explicit request for this run")
 
