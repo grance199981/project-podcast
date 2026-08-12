@@ -22,6 +22,19 @@ def _make_model_repo(layout: RuntimeLayout, revision: str = "revision"):
     return snapshot
 
 
+def _make_melo_runtime(layout: RuntimeLayout):
+    layout.melo_python.parent.mkdir(parents=True)
+    layout.melo_python.write_bytes(b"python")
+    chinese = layout.melo_models / "MeloTTS-Chinese"
+    roberta = layout.melo_models / "chinese-roberta-wwm-ext-large"
+    chinese.mkdir(parents=True)
+    roberta.mkdir(parents=True)
+    (chinese / "config.json").write_text("{}", encoding="utf-8")
+    (chinese / "checkpoint.pth").write_bytes(b"weights")
+    (roberta / "config.json").write_text("{}", encoding="utf-8")
+    (roberta / "pytorch_model.bin").write_bytes(b"weights")
+
+
 def test_missing_runtime_lists_python_model_and_dependencies(tmp_path):
     status = inspect_runtime(RuntimeLayout.from_root(tmp_path), probe=lambda _: None)
 
@@ -51,6 +64,37 @@ def test_ready_requires_real_probe_and_all_voice_files(tmp_path):
     assert status.status == "ready"
     assert all(item.ok for item in status.components)
     assert "no installation approval" in status.action
+
+
+def test_missing_melo_does_not_break_ready_kokoro(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.python.parent.mkdir(parents=True)
+    layout.python.write_bytes(b"python")
+    _make_model_repo(layout)
+
+    status = inspect_runtime(
+        layout,
+        probe=lambda _: {"python": "3.12.13", "kokoro": "0.9.4", "ffmpeg": "ffmpeg"},
+        melo_probe=lambda _: None,
+    )
+
+    assert status.status == "ready"
+    assert status.engines["kokoro"].status == "ready"
+    assert status.engines["melo"].status == "missing"
+
+
+def test_melo_is_ready_only_with_dependencies_and_both_models(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    _make_melo_runtime(layout)
+
+    status = inspect_runtime(
+        layout,
+        probe=lambda _: None,
+        melo_probe=lambda _: {"python": "3.9.18", "melotts": "0.1.2"},
+    )
+
+    assert status.engines["melo"].status == "ready"
+    assert all(item.ok for item in status.engines["melo"].components)
 
 
 def test_missing_one_voice_marks_existing_runtime_broken(tmp_path):
