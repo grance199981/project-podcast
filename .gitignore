@@ -10,5 +10,5 @@ dist/
 build/
 *.egg-info/
 test-output/
-project-podcast/
+/project-podcast/
 
