@@ -47,3 +47,13 @@ def test_non_positive_audio_duration_is_rejected(duration):
 def test_caption_dimensions_must_be_positive():
     with pytest.raises(ValueError, match="positive"):
         split_caption_text("内容", max_chars_per_line=0)
+
+
+def test_latin_word_is_not_split_across_caption_lines():
+    units = split_caption_text(
+        "今天介绍 Tiny Weather Cache，一个项目。",
+        max_chars_per_line=12,
+    )
+    lines = [line for unit in units for line in unit.splitlines()]
+    assert not any(line.endswith("We") for line in lines)
+    assert any("Weather" in line for line in lines)

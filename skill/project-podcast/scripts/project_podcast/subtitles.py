@@ -28,10 +28,17 @@ def split_caption_text(
     ]
     lines: list[str] = []
     for clause in clauses:
-        lines.extend(
-            clause[index : index + max_chars_per_line]
-            for index in range(0, len(clause), max_chars_per_line)
-        )
+        remaining = clause
+        while len(remaining) > max_chars_per_line:
+            cut = max_chars_per_line
+            if remaining[cut - 1].isascii() and remaining[cut - 1].isalnum() and remaining[cut].isascii() and remaining[cut].isalnum():
+                whitespace = remaining.rfind(" ", 0, cut)
+                if whitespace > 0:
+                    cut = whitespace
+            lines.append(remaining[:cut].rstrip())
+            remaining = remaining[cut:].lstrip()
+        if remaining:
+            lines.append(remaining)
     return [
         "\n".join(lines[index : index + max_lines])
         for index in range(0, len(lines), max_lines)

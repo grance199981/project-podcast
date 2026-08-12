@@ -111,6 +111,8 @@ def test_mp4_command_burns_subtitles_and_uses_phone_compatible_codecs(tmp_path):
     assert "aac" in joined
     assert "+faststart" in joined
     assert "1280:720" in joined
+    assert "BorderStyle=3" in joined
+    assert "BackColour=&H80000000" in joined
 
 
 def test_export_subtitled_mp4_decodes_from_unicode_space_path(tmp_path):

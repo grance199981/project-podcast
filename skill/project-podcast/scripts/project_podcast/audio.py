@@ -99,7 +99,8 @@ def build_mp4_command(
         "[0:v]scale=720:720:force_original_aspect_ratio=decrease,"
         "pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x111827,"
         f"subtitles=filename='{subtitle_name}':"
-        f"force_style='FontName={font_name},FontSize=30,MarginV=42,Outline=2,Shadow=1,Alignment=2'[v];"
+        f"force_style='FontName={font_name},FontSize=30,MarginV=42,Outline=1,Shadow=0,Alignment=2,"
+        "BorderStyle=3,BackColour=&H80000000'[v];"
         "[1:a]loudnorm=I=-18:LRA=7:TP=-1.5[a]"
     )
     return [
