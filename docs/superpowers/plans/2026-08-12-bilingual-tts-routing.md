@@ -15,6 +15,7 @@
 - Create `skill/project-podcast/scripts/project_podcast/language.py`: deterministic `zh`/`en`/`mixed-zh-en` analysis and bilingual span splitting.
 - Create `skill/project-podcast/scripts/project_podcast/routing.py`: strategy enum, precedence, and backend/voice selection.
 - Create `skill/project-podcast/scripts/project_podcast/tts/melo.py`: offline MeloTTS adapter.
+- Create `skill/project-podcast/scripts/melo_runtime_worker.py`: isolated Python 3.9 worker that loads only the approved mixed-language frontend and local model files.
 - Create `skill/project-podcast/scripts/project_podcast/tts/kokoro_bilingual.py`: composite Chinese/English Kokoro adapter and WAV stitching.
 - Create `skill/project-podcast/scripts/project_podcast/melo_setup.py`: approval-gated Melo environment/model setup.
 - Create `skill/project-podcast/scripts/melo-runtime-requirements.txt`: pinned Melo dependency entry point.
@@ -405,6 +406,7 @@ Report the pinned Melo checkpoint (208 MB, MIT) and multilingual uncased BERT mo
 ### Task 7: Offline Melo backend
 
 **Files:**
+- Create: `skill/project-podcast/scripts/melo_runtime_worker.py`
 - Create: `skill/project-podcast/scripts/project_podcast/tts/melo.py`
 - Modify: `skill/project-podcast/scripts/project_podcast/tts/__init__.py`
 - Create: `tests/test_melo_tts.py`
@@ -438,7 +440,7 @@ Expected: collection fails for the missing backend.
 
 - [ ] **Step 3: Implement injected and production construction paths**
 
-Production construction verifies the per-engine runtime status and pinned local model paths, sets Hugging Face/Transformers offline variables before importing Melo, then creates `TTS(language="ZH", device="cpu", config_path=..., ckpt_path=...)`. Synthesis validates voice `ZH`, delegates speed unchanged, and validates the resulting WAV.
+Production construction verifies the per-engine runtime status and pinned local model paths, then invokes an isolated Python 3.9 worker with Hugging Face/Transformers offline variables. The worker redirects Melo's hard-coded tokenizer IDs to the approved local multilingual BERT, loads only the Chinese-English frontend, reuses Melo's packaged CMU dictionary and OOV model, and blocks every unexpected model/data download. It then creates `TTS(language="ZH", device="cpu", config_path=..., ckpt_path=...)`. Synthesis validates voice `ZH`, delegates speed unchanged, and validates the resulting WAV.
 
 - [ ] **Step 4: Run tests and one approved local smoke synthesis**
 
@@ -449,7 +451,7 @@ After models are approved and present, synthesize exactly: `这个项目使用 O
 - [ ] **Step 5: Commit backend**
 
 ```powershell
-git add skill/project-podcast/scripts/project_podcast/tts/melo.py skill/project-podcast/scripts/project_podcast/tts/__init__.py tests/test_melo_tts.py
+git add skill/project-podcast/scripts/melo_runtime_worker.py skill/project-podcast/scripts/project_podcast/tts/melo.py skill/project-podcast/scripts/project_podcast/tts/__init__.py tests/test_melo_tts.py
 git commit -m "feat: add offline MeloTTS backend"
 ```
 

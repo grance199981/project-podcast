@@ -33,6 +33,15 @@ def test_unknown_backend_does_not_fall_back_to_cloud():
         get_backend("missing")
 
 
+def test_melo_backend_is_registered(monkeypatch):
+    from project_podcast.tts import melo
+
+    sentinel = object()
+    monkeypatch.setattr(melo, "MeloBackend", lambda: sentinel)
+
+    assert get_backend("melo") is sentinel
+
+
 def test_preview_uses_same_text_for_every_voice(tmp_path):
     backend = FakeBackend()
     previews = generate_voice_previews(backend, "Demo API", tmp_path)
