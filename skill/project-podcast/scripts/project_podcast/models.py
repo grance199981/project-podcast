@@ -57,6 +57,7 @@ class ScriptSegment(Serializable):
     display_text: str
     spoken_text: str
     cache_key: str
+    language_profile: str = "unspecified"
 
 
 @dataclass(frozen=True)

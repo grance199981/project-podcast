@@ -15,6 +15,8 @@ from project_podcast.config import (
     PRESETS,
 )
 from project_podcast.pronunciation import PronunciationMap
+from project_podcast.language import analyze_language
+from project_podcast.routing import SpeechStrategy, resolve_speech_route
 from project_podcast.scanner import ScanBudget, scan_project
 from project_podcast.segmenter import segment_script
 from project_podcast.subtitles import build_caption_cues, write_srt
@@ -141,8 +143,27 @@ def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
     errors = validate_script(script, format=args.format)
     if errors:
         raise CLIError("script validation failed:\n" + "\n".join(errors), 5)
+    analysis = analyze_language("\n".join(segment["text"] for segment in script))
+    requested_strategy = SpeechStrategy(args.speech_strategy)
+    route = resolve_speech_route(
+        requested_strategy,
+        analysis.profile,
+        zh_voice=args.voice or "zm_yunyang",
+        en_voice=args.english_voice,
+        melo_voice=args.melo_voice,
+    )
+    if args.backend == "auto":
+        backend_name = route.backend
+        selected_voice = route.voice or f"{route.zh_voice}|{route.en_voice}"
+        route_reason = route.reason
+    else:
+        backend_name = args.backend
+        selected_voice = args.voice
+        route_reason = "explicit-backend"
+    if not selected_voice:
+        raise CLIError("the selected backend requires a voice", 2)
     try:
-        backend = get_backend(args.backend)
+        backend = get_backend(backend_name)
     except RuntimeError as exc:
         raise CLIError(str(exc), 4) from exc
     except ValueError as exc:
@@ -150,16 +171,18 @@ def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
     pronunciation_path = args.pronunciations
     pronunciations = PronunciationMap.from_file(pronunciation_path) if pronunciation_path else PronunciationMap({})
     speaker_names = {segment["speaker"] for segment in script}
-    voice_map = {speaker: args.voice for speaker in speaker_names}
+    voice_map = {speaker: selected_voice for speaker in speaker_names}
     segments = segment_script(
         script,
         max_chars=args.max_chars,
         voice_map=voice_map,
         pronunciation_version=args.pronunciation_version,
         pronunciations=pronunciations,
-        backend=args.backend,
+        backend=backend_name,
         backend_version=backend.version(),
         speed=args.speed,
+        speech_strategy=requested_strategy.value,
+        language_profile=analysis.profile.value,
     )
     segment_directory = args.output_root / "segments"
     segment_directory.mkdir(parents=True, exist_ok=True)
@@ -169,7 +192,7 @@ def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
         validation = validate_wav(audio_path)
         if not validation.ok:
             try:
-                backend.synthesize(segment.spoken_text, args.voice, audio_path, speed=args.speed)
+                backend.synthesize(segment.spoken_text, selected_voice, audio_path, speed=args.speed)
             except Exception as exc:
                 raise CLIError(f"synthesis failed for segment {segment.ordinal}: {exc}", 6) from exc
             validation = validate_wav(audio_path)
@@ -182,9 +205,13 @@ def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
         item["audio_path"] = str(audio_path.resolve())
         manifest_segments.append(item)
     payload = {
-        "backend": args.backend,
+        "backend": backend_name,
         "backend_version": backend.version(),
-        "voice": args.voice,
+        "voice": selected_voice,
+        "requested_strategy": requested_strategy.value,
+        "resolved_strategy": route.strategy.value,
+        "language_profile": analysis.profile.value,
+        "route_reason": route_reason,
         "segments": manifest_segments,
     }
     _write_json(args.output_root / "synthesis.json", payload)
@@ -299,8 +326,15 @@ def _build_parser() -> argparse.ArgumentParser:
     synthesize = subparsers.add_parser("synthesize")
     synthesize.add_argument("--script", type=Path, required=True)
     synthesize.add_argument("--format", choices=sorted(ALLOWED_FORMAT), required=True)
-    synthesize.add_argument("--backend", required=True)
-    synthesize.add_argument("--voice", required=True)
+    synthesize.add_argument("--backend", default="auto")
+    synthesize.add_argument("--voice")
+    synthesize.add_argument(
+        "--speech-strategy",
+        choices=tuple(strategy.value for strategy in SpeechStrategy),
+        default="auto",
+    )
+    synthesize.add_argument("--english-voice", default="af_heart")
+    synthesize.add_argument("--melo-voice", default="ZH")
     synthesize.add_argument("--output-root", type=Path, required=True)
     synthesize.add_argument("--speed", type=float, default=1.0)
     synthesize.add_argument("--max-chars", type=int, default=800)

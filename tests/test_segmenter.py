@@ -25,6 +25,39 @@ def test_cache_key_changes_with_voice_or_pronunciation():
     assert a[0].cache_key != b[0].cache_key
 
 
+def test_cache_key_changes_with_strategy_and_language_profile():
+    script = [{"speaker": "narrator", "text": "使用 Temporal Query。"}]
+    melo = segment_script(
+        script,
+        speech_strategy="melo-mixed",
+        language_profile="mixed-zh-en",
+    )
+    bilingual = segment_script(
+        script,
+        speech_strategy="kokoro-bilingual",
+        language_profile="mixed-zh-en",
+    )
+    chinese = segment_script(
+        script,
+        speech_strategy="melo-mixed",
+        language_profile="zh",
+    )
+
+    assert melo[0].cache_key != bilingual[0].cache_key
+    assert melo[0].cache_key != chinese[0].cache_key
+
+
+def test_display_text_is_not_replaced_by_engine_input():
+    [segment] = segment_script(
+        [{"speaker": "narrator", "text": "使用 Temporal Query。"}],
+        speech_strategy="melo-mixed",
+        language_profile="mixed-zh-en",
+    )
+
+    assert segment.display_text == "使用 Temporal Query。"
+    assert segment.language_profile == "mixed-zh-en"
+
+
 def test_paragraphs_are_split_before_hard_character_chunks():
     script = [{"speaker": "narrator", "text": "第一段。\n\n第二段。"}]
     segments = segment_script(script, max_chars=100)

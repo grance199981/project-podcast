@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from project_podcast.models import ScriptSegment
+from project_podcast.language import analyze_language
 from project_podcast.pronunciation import PronunciationMap, to_spoken_text
 
 
@@ -52,6 +53,8 @@ def segment_script(
     backend: str = "unspecified",
     backend_version: str = "0",
     speed: float = 1.0,
+    speech_strategy: str = "auto",
+    language_profile: str = "unspecified",
 ) -> list[ScriptSegment]:
     if max_chars < 1:
         raise ValueError("max_chars must be positive")
@@ -65,6 +68,7 @@ def segment_script(
         for paragraph in paragraphs:
             for display_text in _split_paragraph(paragraph, max_chars):
                 spoken_text = to_spoken_text(display_text, pronunciations)
+                segment_language = analyze_language(spoken_text).profile.value
                 voice = voices.get(speaker, speaker)
                 cache_key = _cache_key(
                     {
@@ -74,6 +78,9 @@ def segment_script(
                         "voice": voice,
                         "speed": speed,
                         "pronunciation_version": pronunciation_version,
+                        "speech_strategy": speech_strategy,
+                        "language_profile": language_profile,
+                        "segment_language_profile": segment_language,
                     }
                 )
                 output.append(
@@ -83,6 +90,7 @@ def segment_script(
                         display_text=display_text,
                         spoken_text=spoken_text,
                         cache_key=cache_key,
+                        language_profile=segment_language,
                     )
                 )
                 ordinal += 1

@@ -98,6 +98,12 @@ def test_fake_synthesis_writes_segment_manifest(tmp_path):
     payload = json.loads(result.stdout)
     assert len(payload["segments"]) == 1
     assert Path(payload["segments"][0]["audio_path"]).is_file()
+    assert payload["requested_strategy"] == "auto"
+    assert payload["resolved_strategy"] == "auto"
+    assert payload["language_profile"] == "zh"
+    assert payload["route_reason"] == "explicit-backend"
+    assert payload["segments"][0]["display_text"] == "你好，项目播客。"
+    assert payload["segments"][0]["language_profile"] == "zh"
 
 
 def test_cloud_backend_cannot_be_selected_indirectly(tmp_path):
