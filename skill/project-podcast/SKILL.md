@@ -1,6 +1,6 @@
 ---
 name: project-podcast
-description: Turn a local software project or README into a grounded Chinese solo or dialogue podcast and export a phone-friendly MP3 or burned-subtitle MP4. Use when the user asks to listen to, narrate, explain, summarize, subtitle, or make a podcast/audio/video episode from a local code project, repository, README.md, or project documentation.
+description: Use when a user wants to listen to, narrate, explain, summarize, subtitle, or create a podcast from a local software repository, README.md, project documentation, or source tree.
 ---
 
 # Project Podcast
