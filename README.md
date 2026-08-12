@@ -76,6 +76,10 @@ duration:
 tts:
   mode: local
   engine: kokoro
+  voice: zm_yunyang
+  blend_voice: zm_yunxi,zm_yunjian
+  dialogue_host_voice: zf_xiaoyi
+  dialogue_guest_voice: zm_yunyang
 output:
   format: mp3
 ```

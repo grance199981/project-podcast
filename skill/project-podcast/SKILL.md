@@ -17,9 +17,11 @@ python scripts/project_podcast.py <command> <arguments>
 
 When the user does not specify options, proceed without a questionnaire and say:
 
-> 将使用“睡前了解”预设：通俗内容、舒缓风格、单人讲解、本地暖声旁白，时长根据项目规模自动控制在 8–30 分钟。你也可以随时切换节目预设、内容深度、表达风格、节目结构或音色。
+> 将使用“睡前了解”预设：通俗内容、舒缓风格、单人讲解、本地 Yunyang 音色，时长根据项目规模自动控制在 8–30 分钟。你也可以随时切换节目预设、内容深度、表达风格、节目结构或音色。
 
 Defaults reduce friction; they do not remove choice.
+
+Current user voice preferences are: solo `zm_yunyang`; blended solo `zm_yunxi,zm_yunjian`; dialogue host `zf_xiaoyi` with guest `zm_yunyang`. Explicit instructions override these values.
 
 - If the user asks to change, compare, customize, or see choices, show every option relevant to that dimension.
 - Preserve all unchanged dimensions when changing one value.

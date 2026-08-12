@@ -20,7 +20,10 @@ class ResolvedConfig(Serializable):
     max_minutes: int = 30
     tts_mode: str = "local"
     tts_engine: str = "kokoro"
-    voice: str | None = None
+    voice: str | None = "zm_yunyang"
+    blend_voice: str | None = "zm_yunxi,zm_yunjian"
+    dialogue_host_voice: str | None = "zf_xiaoyi"
+    dialogue_guest_voice: str | None = "zm_yunyang"
     output_format: str = "mp3"
 
 
@@ -80,4 +83,3 @@ class RunState(Serializable):
         payload = asdict(self)
         payload["root"] = str(self.root)
         return payload
-

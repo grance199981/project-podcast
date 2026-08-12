@@ -13,6 +13,10 @@ def test_defaults_resolve_to_bedtime_local_solo():
     assert resolved.tts_engine == "kokoro"
     assert resolved.min_minutes == 8
     assert resolved.max_minutes == 30
+    assert resolved.voice == "zm_yunyang"
+    assert resolved.blend_voice == "zm_yunxi,zm_yunjian"
+    assert resolved.dialogue_host_voice == "zf_xiaoyi"
+    assert resolved.dialogue_guest_voice == "zm_yunyang"
 
 
 def test_explicit_dimension_override_preserves_other_defaults():

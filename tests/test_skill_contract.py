@@ -25,6 +25,13 @@ def test_skill_declares_privacy_and_choice_contract():
         assert phrase in text
 
 
+def test_skill_records_selected_voice_defaults():
+    text = SKILL.read_text(encoding="utf-8")
+    assert "solo `zm_yunyang`" in text
+    assert "blended solo `zm_yunxi,zm_yunjian`" in text
+    assert "dialogue host `zf_xiaoyi` with guest `zm_yunyang`" in text
+
+
 def test_skill_requires_validation_before_synthesis():
     text = SKILL.read_text(encoding="utf-8")
     assert text.index("validate-facts") < text.index("synthesize")
