@@ -37,6 +37,16 @@ def test_setup_command_is_always_handled_locally(tmp_path):
     assert plan == ExecutionPlan("local", ())
 
 
+def test_melo_setup_command_is_always_handled_locally(tmp_path):
+    plan = choose_execution(
+        ["setup-melo-runtime"],
+        RuntimeLayout.from_root(tmp_path),
+        _status("ready"),
+    )
+
+    assert plan == ExecutionPlan("local", ())
+
+
 def test_normal_command_delegates_when_ready(tmp_path):
     layout = RuntimeLayout.from_root(tmp_path)
 
