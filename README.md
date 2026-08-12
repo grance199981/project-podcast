@@ -26,7 +26,7 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m pytest
 ```
 
-Python 3.11 or newer is required. Core development dependencies do not include a speech model.
+Python 3.11 or newer is supported by the core helpers. Kokoro 0.9.4 currently requires Python 3.10–3.12, so use Python 3.12 for real local synthesis. Core development dependencies do not include a speech model.
 
 Check FFmpeg separately:
 
@@ -135,4 +135,3 @@ Only the MP3 needs to be copied to a phone. Supporting artifacts enable review, 
 - Background music
 - Automatic model or dependency downloads
 - Cloud TTS adapter
-

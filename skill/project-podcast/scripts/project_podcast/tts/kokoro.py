@@ -29,7 +29,7 @@ class KokoroBackend(TTSBackend):
         try:
             from kokoro import KPipeline
 
-            self._pipeline = KPipeline(lang_code="z")
+            self._pipeline = KPipeline(lang_code="z", repo_id="hexgrad/Kokoro-82M")
         except Exception as exc:
             raise RuntimeError(
                 "Kokoro could not start in offline mode. Required weights may be missing; "
@@ -83,4 +83,3 @@ class KokoroBackend(TTSBackend):
 
     def version(self) -> str:
         return importlib.metadata.version("kokoro")
-
