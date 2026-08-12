@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from project_podcast.audio import export_mp3, generate_cover, validate_wav
+from project_podcast.audio import export_mp3, export_subtitled_mp4, generate_cover, validate_wav
 from project_podcast.config import (
     ALLOWED_CONTENT,
     ALLOWED_FORMAT,
@@ -17,6 +17,7 @@ from project_podcast.config import (
 from project_podcast.pronunciation import PronunciationMap
 from project_podcast.scanner import ScanBudget, scan_project
 from project_podcast.segmenter import segment_script
+from project_podcast.subtitles import build_caption_cues, write_srt
 from project_podcast.tts import get_backend
 from project_podcast.tts.base import generate_voice_previews
 from project_podcast.validation import validate_fact_cards, validate_script
@@ -59,7 +60,7 @@ def _command_options(_: argparse.Namespace) -> dict[str, Any]:
         "styles": sorted(ALLOWED_STYLE),
         "formats": ["solo", "dialogue"],
         "installed_backends": installed,
-        "output_formats": ["mp3"],
+        "output_formats": ["mp3", "mp4"],
     }
 
 
@@ -192,32 +193,77 @@ def _command_synthesize(args: argparse.Namespace) -> dict[str, Any]:
 
 def _command_export(args: argparse.Namespace) -> dict[str, Any]:
     manifest = _read_json(args.manifest)
-    segment_paths = [Path(item["audio_path"]) for item in manifest.get("segments", [])]
+    manifest_segments = manifest.get("segments", [])
+    segment_paths = [Path(item["audio_path"]) for item in manifest_segments]
     if not segment_paths:
         raise CLIError("synthesis manifest contains no segments", 7)
+    expected_suffix = f".{args.output_format}"
+    if args.output.suffix.lower() != expected_suffix:
+        raise CLIError(
+            f"output extension must be {expected_suffix} for {args.output_format} format",
+            7,
+        )
     cover = args.cover or args.output.with_name("cover.png")
     if not cover.is_file():
         generate_cover(args.project_name, args.preset_label, args.date, cover)
     try:
-        output = export_mp3(
-            segment_paths,
-            args.output,
-            title=args.title,
-            project_name=args.project_name,
-            preset=args.preset,
-            date=args.date,
-            cover_path=cover,
-        )
+        if args.output_format == "mp4":
+            caption_items: list[tuple[str, float]] = []
+            for item, audio_path in zip(manifest_segments, segment_paths):
+                validation = validate_wav(audio_path)
+                if not validation.ok:
+                    raise ValueError(f"invalid segment {audio_path}: {validation.reason}")
+                display_text = item.get("display_text")
+                if not isinstance(display_text, str):
+                    raise ValueError("every MP4 manifest segment requires display_text")
+                caption_items.append(
+                    (display_text, validation.frames / validation.sample_rate)
+                )
+            subtitles = write_srt(
+                build_caption_cues(caption_items),
+                args.output.with_name("captions.srt"),
+            )
+            output = export_subtitled_mp4(
+                segment_paths,
+                args.output,
+                cover_path=cover,
+                subtitle_path=subtitles,
+            )
+        else:
+            output = export_mp3(
+                segment_paths,
+                args.output,
+                title=args.title,
+                project_name=args.project_name,
+                preset=args.preset,
+                date=args.date,
+                cover_path=cover,
+            )
     except (OSError, RuntimeError, ValueError) as exc:
         raise CLIError(str(exc), 7) from exc
-    return {"mp3": str(output.resolve()), "cover": str(cover.resolve())}
+    payload = {
+        "output_format": args.output_format,
+        "final_file": str(output.resolve()),
+        "cover": str(cover.resolve()),
+    }
+    if args.output_format == "mp4":
+        payload["subtitles"] = str(subtitles.resolve())
+    else:
+        payload["mp3"] = str(output.resolve())
+    return payload
 
 
 def _command_status(args: argparse.Namespace) -> dict[str, Any]:
     expected = ("scan.json", "facts.json", "script.json", "synthesis.json")
     completed = [name.removesuffix(".json") for name in expected if (args.output_root / name).is_file()]
     mp3_files = sorted(str(path.resolve()) for path in args.output_root.glob("*.mp3"))
-    return {"completed_stages": completed, "mp3_files": mp3_files}
+    mp4_files = sorted(str(path.resolve()) for path in args.output_root.glob("*.mp4"))
+    return {
+        "completed_stages": completed,
+        "mp3_files": mp3_files,
+        "mp4_files": mp4_files,
+        "final_files": sorted(mp3_files + mp4_files),
+    }
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -272,6 +318,7 @@ def _build_parser() -> argparse.ArgumentParser:
     export.add_argument("--preset-label", default="项目播客")
     export.add_argument("--date", required=True)
     export.add_argument("--cover", type=Path)
+    export.add_argument("--output-format", choices=("mp3", "mp4"), default="mp3")
     export.set_defaults(handler=_command_export)
 
     status = subparsers.add_parser("status")

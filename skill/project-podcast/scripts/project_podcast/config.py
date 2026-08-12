@@ -8,18 +8,18 @@ from project_podcast.models import ResolvedConfig
 
 
 PRESETS: dict[str, dict[str, Any]] = {
-    "bedtime": {"content": "auto", "style": "calm", "format": "solo"},
-    "commute": {"content": "quick", "style": "energetic", "format": "dialogue"},
-    "handoff": {"content": "complete", "style": "rigorous", "format": "solo"},
-    "deep-dive": {"content": "professional", "style": "rigorous", "format": "dialogue"},
-    "light-tour": {"content": "accessible", "style": "humorous", "format": "dialogue"},
+    "bedtime": {"content": "auto", "style": "calm", "format": "solo", "speed": 0.88},
+    "commute": {"content": "quick", "style": "energetic", "format": "dialogue", "speed": 1.0},
+    "handoff": {"content": "complete", "style": "rigorous", "format": "solo", "speed": 1.0},
+    "deep-dive": {"content": "professional", "style": "rigorous", "format": "dialogue", "speed": 1.0},
+    "light-tour": {"content": "accessible", "style": "humorous", "format": "dialogue", "speed": 1.0},
 }
 
 ALLOWED_CONTENT = {"auto", "quick", "accessible", "complete", "professional"}
 ALLOWED_STYLE = {"calm", "friendly", "humorous", "rigorous", "energetic", "documentary"}
 ALLOWED_FORMAT = {"solo", "dialogue"}
 ALLOWED_TTS_MODE = {"local", "cloud"}
-ALLOWED_OUTPUT = {"mp3"}
+ALLOWED_OUTPUT = {"mp3", "mp4"}
 
 
 def _copy_values(values: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -62,6 +62,13 @@ def resolve_config(
         raise ValueError(f"invalid output format: {resolved['output_format']}")
     if resolved["tts_mode"] == "cloud" and request.get("tts_mode") != "cloud":
         raise ValueError("cloud TTS requires an explicit request for this run")
+
+    speed = resolved["speed"]
+    if isinstance(speed, bool) or not isinstance(speed, (int, float)):
+        raise ValueError("speed must be a number between 0.7 and 1.2")
+    if not 0.7 <= speed <= 1.2:
+        raise ValueError("speed must satisfy 0.7 <= speed <= 1.2")
+    resolved["speed"] = float(speed)
 
     minimum = resolved["min_minutes"]
     maximum = resolved["max_minutes"]

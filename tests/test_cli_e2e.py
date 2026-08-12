@@ -3,6 +3,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from project_podcast.audio import generate_cover, validate_wav
+from project_podcast.tts.fake import FakeBackend
+
 
 FIXTURE = Path(__file__).parent / "fixtures" / "small_project"
 
@@ -32,6 +35,7 @@ def test_options_lists_defaults_and_all_choice_dimensions():
     assert "professional" in payload["content"]
     assert "documentary" in payload["styles"]
     assert payload["formats"] == ["solo", "dialogue"]
+    assert payload["output_formats"] == ["mp3", "mp4"]
 
 
 def test_preview_uses_fake_local_backend(tmp_path):
@@ -114,3 +118,112 @@ def test_cloud_backend_cannot_be_selected_indirectly(tmp_path):
     )
     assert result.returncode != 0
     assert "fallback" in result.stderr.lower() or "cloud" in result.stderr.lower()
+
+
+def _write_synthesis_manifest(tmp_path: Path) -> Path:
+    audio_path = tmp_path / "segment.wav"
+    FakeBackend().synthesize("字幕导出测试。", "fake-warm", audio_path)
+    assert validate_wav(audio_path).ok
+    manifest = tmp_path / "synthesis.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "segments": [
+                    {
+                        "display_text": "字幕导出测试。",
+                        "spoken_text": "字幕导出测试。",
+                        "audio_path": str(audio_path),
+                    }
+                ]
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return manifest
+
+
+def test_export_defaults_to_mp3_and_reports_single_final_file(tmp_path):
+    manifest = _write_synthesis_manifest(tmp_path)
+    cover = generate_cover("演示", "睡前了解", "2026-08-12", tmp_path / "cover.png")
+    output = tmp_path / "episode.mp3"
+    result = run_cli(
+        "export",
+        "--manifest",
+        str(manifest),
+        "--output",
+        str(output),
+        "--title",
+        "演示播客",
+        "--project-name",
+        "演示",
+        "--preset",
+        "bedtime",
+        "--preset-label",
+        "睡前了解",
+        "--date",
+        "2026-08-12",
+        "--cover",
+        str(cover),
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["output_format"] == "mp3"
+    assert payload["final_file"].endswith("episode.mp3")
+    assert "subtitles" not in payload
+
+
+def test_export_mp4_reports_video_and_srt_audit_path(tmp_path):
+    manifest = _write_synthesis_manifest(tmp_path)
+    cover = generate_cover("演示", "睡前了解", "2026-08-12", tmp_path / "cover.png")
+    output = tmp_path / "episode.mp4"
+    result = run_cli(
+        "export",
+        "--manifest",
+        str(manifest),
+        "--output",
+        str(output),
+        "--output-format",
+        "mp4",
+        "--title",
+        "演示播客",
+        "--project-name",
+        "演示",
+        "--preset",
+        "bedtime",
+        "--preset-label",
+        "睡前了解",
+        "--date",
+        "2026-08-12",
+        "--cover",
+        str(cover),
+    )
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["output_format"] == "mp4"
+    assert payload["final_file"].endswith("episode.mp4")
+    assert payload["subtitles"].endswith("captions.srt")
+    assert output.is_file()
+
+
+def test_export_rejects_extension_that_disagrees_with_format(tmp_path):
+    manifest = _write_synthesis_manifest(tmp_path)
+    result = run_cli(
+        "export",
+        "--manifest",
+        str(manifest),
+        "--output",
+        str(tmp_path / "wrong.mp3"),
+        "--output-format",
+        "mp4",
+        "--title",
+        "演示播客",
+        "--project-name",
+        "演示",
+        "--preset",
+        "bedtime",
+        "--date",
+        "2026-08-12",
+    )
+    assert result.returncode == 7
+    assert "extension" in result.stderr.lower()

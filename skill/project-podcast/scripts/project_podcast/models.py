@@ -24,6 +24,7 @@ class ResolvedConfig(Serializable):
     blend_voice: str | None = "zm_yunxi,zm_yunjian"
     dialogue_host_voice: str | None = "zf_xiaoyi"
     dialogue_guest_voice: str | None = "zm_yunyang"
+    speed: float = 1.0
     output_format: str = "mp3"
 
 

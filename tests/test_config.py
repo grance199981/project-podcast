@@ -54,3 +54,25 @@ def test_cloud_requires_explicit_request_flag():
 def test_invalid_duration_is_rejected():
     with pytest.raises(ValueError, match="duration"):
         resolve_config(request_overrides={"min_minutes": 31, "max_minutes": 30})
+
+
+def test_bedtime_uses_slower_default_speed():
+    assert resolve_config().speed == 0.88
+
+
+def test_other_presets_keep_normal_speed():
+    assert resolve_config(request_overrides={"preset": "handoff"}).speed == 1.0
+
+
+@pytest.mark.parametrize("speed", [0.69, 1.21, "fast", True])
+def test_invalid_speed_is_rejected(speed):
+    with pytest.raises(ValueError, match="speed"):
+        resolve_config(request_overrides={"speed": speed})
+
+
+def test_explicit_speed_override_is_used():
+    assert resolve_config(request_overrides={"speed": 0.75}).speed == 0.75
+
+
+def test_subtitle_request_can_select_mp4():
+    assert resolve_config(request_overrides={"output_format": "mp4"}).output_format == "mp4"
