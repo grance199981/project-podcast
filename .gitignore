@@ -12,3 +12,17 @@ build/
 test-output/
 /project-podcast/
 
+# Local speech models and reusable previews
+.models/
+voice-previews/
+
+# Generated podcast media and subtitle artifacts
+*.wav
+*.mp3
+*.mp4
+captions.srt
+latest.txt
+
+# Current-user runtime exports must never be vendored
+ProjectPodcast/
+
