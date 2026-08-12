@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
-import os
 from pathlib import Path
 
 from project_podcast.models import BackendCapabilities, VoiceInfo
+from project_podcast.runtime_paths import RuntimeLayout, configure_offline_environment
 from project_podcast.tts.base import TTSBackend
 
 
@@ -23,27 +23,22 @@ KOKORO_VOICES = (
 
 class KokoroBackend(TTSBackend):
     def __init__(self) -> None:
+        self._layout = RuntimeLayout.resolve()
+        configure_offline_environment(self._layout)
         if importlib.util.find_spec("kokoro") is None:
             raise RuntimeError(
-                "Kokoro is not installed. After approval, run: "
-                "python -m pip install -e '.[kokoro]'"
+                "The shared Kokoro runtime is unavailable. Run runtime-status and "
+                "request approval before setup-runtime; no project-local install was attempted."
             )
-        previous = os.environ.get("HF_HUB_OFFLINE")
-        os.environ["HF_HUB_OFFLINE"] = "1"
         try:
             from kokoro import KPipeline
 
             self._pipeline = KPipeline(lang_code="z", repo_id="hexgrad/Kokoro-82M")
         except Exception as exc:
             raise RuntimeError(
-                "Kokoro could not start in offline mode. Required weights may be missing; "
-                "request explicit download approval before obtaining them."
+                "Shared Kokoro could not start offline. Run runtime-status; request explicit "
+                "approval before repairing dependencies or obtaining model weights."
             ) from exc
-        finally:
-            if previous is None:
-                os.environ.pop("HF_HUB_OFFLINE", None)
-            else:
-                os.environ["HF_HUB_OFFLINE"] = previous
 
     def capabilities(self) -> BackendCapabilities:
         return BackendCapabilities("kokoro", True, ("zh",), True, False)
@@ -63,8 +58,7 @@ class KokoroBackend(TTSBackend):
         allowed_voices = {voice.id for voice in KOKORO_VOICES}
         if not selected_voices or any(voice not in allowed_voices for voice in selected_voices):
             raise ValueError(f"unknown Kokoro Mandarin voice: {voice_id}")
-        previous = os.environ.get("HF_HUB_OFFLINE")
-        os.environ["HF_HUB_OFFLINE"] = "1"
+        configure_offline_environment(self._layout)
         try:
             import numpy as np
             import soundfile as sf
@@ -80,11 +74,6 @@ class KokoroBackend(TTSBackend):
                 "Kokoro synthesis failed offline. Verify that the selected voice weights "
                 "were downloaded with explicit approval."
             ) from exc
-        finally:
-            if previous is None:
-                os.environ.pop("HF_HUB_OFFLINE", None)
-            else:
-                os.environ["HF_HUB_OFFLINE"] = previous
         return output_path
 
     def version(self) -> str:

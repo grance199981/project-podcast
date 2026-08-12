@@ -1,5 +1,9 @@
 import importlib.util
+import os
+import sys
+import types
 import wave
+from pathlib import Path
 
 import pytest
 
@@ -37,8 +41,9 @@ def test_preview_uses_same_text_for_every_voice(tmp_path):
     assert backend.synthesis_texts[0] == backend.synthesis_texts[1]
 
 
-def test_kokoro_missing_extra_has_actionable_error(monkeypatch):
+def test_kokoro_missing_extra_points_to_global_setup(monkeypatch, tmp_path):
     original = importlib.util.find_spec
+    monkeypatch.setenv("PROJECT_PODCAST_HOME", str(tmp_path / "shared"))
 
     def fake_find_spec(name: str):
         if name == "kokoro":
@@ -46,8 +51,53 @@ def test_kokoro_missing_extra_has_actionable_error(monkeypatch):
         return original(name)
 
     monkeypatch.setattr(importlib.util, "find_spec", fake_find_spec)
-    with pytest.raises(RuntimeError, match=r"\.\[kokoro\]"):
+    with pytest.raises(RuntimeError, match="setup-runtime"):
         KokoroBackend()
+
+
+def test_kokoro_configures_shared_offline_cache_before_pipeline(monkeypatch, tmp_path):
+    root = tmp_path / "共享 模型"
+    observed = {}
+
+    class FakePipeline:
+        pass
+
+    def make_pipeline(**kwargs):
+        observed.update(
+            {
+                "HF_HOME": os.environ.get("HF_HOME"),
+                "HF_HUB_CACHE": os.environ.get("HF_HUB_CACHE"),
+                "HF_HUB_OFFLINE": os.environ.get("HF_HUB_OFFLINE"),
+                "TRANSFORMERS_OFFLINE": os.environ.get("TRANSFORMERS_OFFLINE"),
+                "kwargs": kwargs,
+            }
+        )
+        return FakePipeline()
+
+    original = importlib.util.find_spec
+    fake_module = types.ModuleType("kokoro")
+    fake_module.KPipeline = make_pipeline
+    monkeypatch.setitem(sys.modules, "kokoro", fake_module)
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name: object() if name == "kokoro" else original(name),
+    )
+    monkeypatch.setenv("PROJECT_PODCAST_HOME", str(root))
+    monkeypatch.setenv("HF_HOME", "old-home")
+    monkeypatch.setenv("HF_HUB_CACHE", "old-cache")
+    monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+    monkeypatch.setenv("TRANSFORMERS_OFFLINE", "0")
+
+    KokoroBackend()
+
+    expected_hf_home = str((root / "models" / "huggingface").resolve())
+    assert observed["HF_HOME"] == expected_hf_home
+    assert observed["HF_HUB_CACHE"] == str(Path(expected_hf_home) / "hub")
+    assert observed["HF_HUB_OFFLINE"] == "1"
+    assert observed["TRANSFORMERS_OFFLINE"] == "1"
+    assert observed["kwargs"] == {"lang_code": "z", "repo_id": "hexgrad/Kokoro-82M"}
+    assert os.environ["HF_HUB_OFFLINE"] == "1"
 
 
 def test_kokoro_catalog_contains_all_eight_mandarin_voices():
