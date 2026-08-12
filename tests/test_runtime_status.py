@@ -1,0 +1,114 @@
+import json
+
+from project_podcast.runtime_paths import RuntimeLayout
+from project_podcast.runtime_status import (
+    REQUIRED_MANDARIN_VOICES,
+    inspect_runtime,
+    read_state,
+    write_state,
+)
+
+
+def _make_model_repo(layout: RuntimeLayout, revision: str = "revision"):
+    snapshot = layout.model_repo / "snapshots" / revision
+    voices = snapshot / "voices"
+    voices.mkdir(parents=True)
+    (layout.model_repo / "refs").mkdir(parents=True)
+    (layout.model_repo / "refs" / "main").write_text(revision, encoding="utf-8")
+    (snapshot / "config.json").write_text("{}", encoding="utf-8")
+    (snapshot / "kokoro-v1_0.pth").write_bytes(b"weights")
+    for voice in REQUIRED_MANDARIN_VOICES:
+        (voices / f"{voice}.pt").write_bytes(b"voice")
+    return snapshot
+
+
+def test_missing_runtime_lists_python_model_and_dependencies(tmp_path):
+    status = inspect_runtime(RuntimeLayout.from_root(tmp_path), probe=lambda _: None)
+
+    assert status.status == "missing"
+    assert {item.name for item in status.components if not item.ok} >= {
+        "python",
+        "dependencies",
+        "model",
+    }
+    assert status.requires_network is False
+    assert "setup-runtime" in status.action
+
+
+def test_ready_requires_real_probe_and_all_voice_files(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.python.parent.mkdir(parents=True)
+    layout.python.write_bytes(b"python")
+    _make_model_repo(layout)
+    probe = lambda _: {
+        "python": "3.12.13",
+        "kokoro": "0.9.4",
+        "ffmpeg": "C:/shared/ffmpeg.exe",
+    }
+
+    status = inspect_runtime(layout, probe=probe)
+
+    assert status.status == "ready"
+    assert all(item.ok for item in status.components)
+    assert "no installation approval" in status.action
+
+
+def test_missing_one_voice_marks_existing_runtime_broken(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.python.parent.mkdir(parents=True)
+    layout.python.write_bytes(b"python")
+    snapshot = _make_model_repo(layout)
+    (snapshot / "voices" / "zm_yunyang.pt").unlink()
+
+    status = inspect_runtime(
+        layout,
+        probe=lambda _: {"python": "3.12.13", "kokoro": "0.9.4", "ffmpeg": "ffmpeg"},
+    )
+
+    assert status.status == "broken"
+    model = next(item for item in status.components if item.name == "model")
+    assert not model.ok
+    assert "zm_yunyang.pt" in model.detail
+
+
+def test_failed_probe_marks_existing_runtime_broken(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.python.parent.mkdir(parents=True)
+    layout.python.write_bytes(b"python")
+    _make_model_repo(layout)
+
+    status = inspect_runtime(layout, probe=lambda _: {"error": "cannot import kokoro"})
+
+    assert status.status == "broken"
+    dependencies = next(item for item in status.components if item.name == "dependencies")
+    assert dependencies.detail == "cannot import kokoro"
+
+
+def test_state_file_cannot_make_missing_components_ready(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    write_state(layout, {"schema": 1, "status": "ready"})
+
+    status = inspect_runtime(layout, probe=lambda _: None)
+
+    assert status.status == "broken"
+
+
+def test_state_write_is_atomic_and_round_trips_utf8(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    write_state(layout, {"schema": 1, "status": "ready", "label": "全局语音"})
+
+    assert read_state(layout)["label"] == "全局语音"
+    assert json.loads(layout.state.read_text(encoding="utf-8"))["status"] == "ready"
+    assert not layout.state.with_suffix(".json.tmp").exists()
+
+
+def test_invalid_state_is_reported_as_broken_instead_of_crashing(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.state.parent.mkdir(parents=True, exist_ok=True)
+    layout.state.write_text("not json", encoding="utf-8")
+
+    status = inspect_runtime(layout, probe=lambda _: None)
+
+    assert status.status == "broken"
+    state = next(item for item in status.components if item.name == "state")
+    assert not state.ok
