@@ -25,8 +25,8 @@ MELO_COMMIT = "abf885acf7c8322af07e6584099748cba09e3909"
 MELO_MODEL_REPOSITORY = "myshell-ai/MeloTTS-Chinese"
 MELO_MODEL_REVISION = "af5d207a364ea4208c6f589c89f57f88414bdd16"
 MELO_CHECKPOINT_SHA256 = "a74e9eadffff065c75eb6dfa040efa72cad23e72cfea70d39190bc174fb97093"
-ROBERTA_MODEL_REPOSITORY = "hfl/chinese-roberta-wwm-ext-large"
-ROBERTA_MODEL_REVISION = "cfcd37ca0d9e7df101a247247d29200b5b740693"
+MULTILINGUAL_BERT_REPOSITORY = "google-bert/bert-base-multilingual-uncased"
+MULTILINGUAL_BERT_REVISION = "d11aae01352cff41b1deab96882a87b9e4d13862"
 
 
 @dataclass(frozen=True)
@@ -112,9 +112,9 @@ def build_melo_model_commands(
         ),
         _snapshot_command(
             layout,
-            ROBERTA_MODEL_REPOSITORY,
-            ROBERTA_MODEL_REVISION,
-            layout.melo_models / "chinese-roberta-wwm-ext-large",
+            MULTILINGUAL_BERT_REPOSITORY,
+            MULTILINGUAL_BERT_REVISION,
+            layout.melo_models / "bert-base-multilingual-uncased",
             (
                 "config.json",
                 "pytorch_model.bin",
@@ -156,9 +156,9 @@ def melo_installation_manifest(layout: RuntimeLayout) -> dict[str, object]:
                 "sha256": MELO_CHECKPOINT_SHA256,
             },
             {
-                "repository": ROBERTA_MODEL_REPOSITORY,
-                "revision": ROBERTA_MODEL_REVISION,
-                "approximate_bytes": 1_310_000_000,
+                "repository": MULTILINGUAL_BERT_REPOSITORY,
+                "revision": MULTILINGUAL_BERT_REVISION,
+                "approximate_bytes": 675_000_000,
                 "license": "Apache-2.0",
                 "format": "PyTorch pickle checkpoint plus tokenizer files",
             },
@@ -192,8 +192,15 @@ def _run_commands(
 
 def _validate_melo_models(layout: RuntimeLayout) -> None:
     checkpoint = layout.melo_models / "MeloTTS-Chinese" / "checkpoint.pth"
-    roberta = layout.melo_models / "chinese-roberta-wwm-ext-large" / "pytorch_model.bin"
-    if not checkpoint.is_file() or not roberta.is_file():
+    multilingual_bert = layout.melo_models / "bert-base-multilingual-uncased"
+    required = (
+        checkpoint,
+        multilingual_bert / "config.json",
+        multilingual_bert / "pytorch_model.bin",
+        multilingual_bert / "tokenizer_config.json",
+        multilingual_bert / "vocab.txt",
+    )
+    if not all(path.is_file() for path in required):
         raise RuntimeError("approved MeloTTS model download is incomplete")
     digest = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
     if digest != MELO_CHECKPOINT_SHA256:

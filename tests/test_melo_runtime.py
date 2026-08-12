@@ -5,7 +5,7 @@ import pytest
 from project_podcast.melo_setup import (
     MELO_COMMIT,
     MELO_MODEL_REVISION,
-    ROBERTA_MODEL_REVISION,
+    MULTILINGUAL_BERT_REVISION,
     build_melo_model_commands,
     build_melo_setup_plan,
     melo_installation_manifest,
@@ -62,7 +62,7 @@ def test_model_download_needs_separate_flag(tmp_path):
         build_melo_model_commands(layout, allow_model_download=False)
 
 
-def test_model_commands_pin_both_repositories(tmp_path):
+def test_model_commands_pin_melo_and_multilingual_bert_repositories(tmp_path):
     layout = RuntimeLayout.from_root(tmp_path / "shared")
 
     commands = build_melo_model_commands(layout, allow_model_download=True)
@@ -70,8 +70,9 @@ def test_model_commands_pin_both_repositories(tmp_path):
     rendered = "\n".join(" ".join(command) for command in commands)
     assert "myshell-ai/MeloTTS-Chinese" in rendered
     assert MELO_MODEL_REVISION in rendered
-    assert "hfl/chinese-roberta-wwm-ext-large" in rendered
-    assert ROBERTA_MODEL_REVISION in rendered
+    assert "google-bert/bert-base-multilingual-uncased" in rendered
+    assert MULTILINGUAL_BERT_REVISION in rendered
+    assert "hfl/chinese-roberta-wwm-ext-large" not in rendered
 
 
 def test_manifest_names_sizes_licenses_pickle_and_destinations(tmp_path):
@@ -83,8 +84,11 @@ def test_manifest_names_sizes_licenses_pickle_and_destinations(tmp_path):
     assert manifest["dependencies"]["download_size"] == "resolver-dependent"
     assert manifest["models"][0]["approximate_bytes"] == 208_000_000
     assert manifest["models"][0]["format"] == "PyTorch pickle checkpoint"
-    assert manifest["models"][1]["approximate_bytes"] == 1_310_000_000
+    assert manifest["models"][1]["approximate_bytes"] == 675_000_000
     assert manifest["models"][1]["license"] == "Apache-2.0"
+    assert manifest["models"][1]["repository"] == (
+        "google-bert/bert-base-multilingual-uncased"
+    )
     assert manifest["model_destination"] == str(layout.melo_models)
 
 

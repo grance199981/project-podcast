@@ -371,7 +371,7 @@ Expected: collection fails for the missing module.
 
 - [ ] **Step 3: Pin the dependency and model manifest**
 
-Use MeloTTS commit `abf885acf7c8322af07e6584099748cba09e3909` (`melotts` 0.1.2, MIT) and create a Python 3.9 environment at `%LOCALAPPDATA%\ProjectPodcast\runtimes\melo`. Pin `myshell-ai/MeloTTS-Chinese` revision `af5d207a364ea4208c6f589c89f57f88414bdd16` (MIT, 208 MB checkpoint, checkpoint SHA-256 `a74e9eadffff065c75eb6dfa040efa72cad23e72cfea70d39190bc174fb97093`). Pin `hfl/chinese-roberta-wwm-ext-large` revision `cfcd37ca0d9e7df101a247247d29200b5b740693` (Apache-2.0, approximately 1.31 GB PyTorch model plus tokenizer files).
+Use MeloTTS commit `abf885acf7c8322af07e6584099748cba09e3909` (`melotts` 0.1.2, MIT) and create a Python 3.9 environment at `%LOCALAPPDATA%\ProjectPodcast\runtimes\melo`. Pin `myshell-ai/MeloTTS-Chinese` revision `af5d207a364ea4208c6f589c89f57f88414bdd16` (MIT, 208 MB checkpoint, checkpoint SHA-256 `a74e9eadffff065c75eb6dfa040efa72cad23e72cfea70d39190bc174fb97093`). For Melo's `ZH_MIX_EN` frontend, pin `google-bert/bert-base-multilingual-uncased` revision `d11aae01352cff41b1deab96882a87b9e4d13862` (Apache-2.0, approximately 675 MB including PyTorch weights and tokenizer files). Do not use `hfl/chinese-roberta-wwm-ext-large`; Melo's mixed-language frontend requests the multilingual model by ID.
 
 - [ ] **Step 4: Implement dry-run, dependency, and model gates**
 
@@ -398,7 +398,7 @@ Expected smoke test: the isolated interpreter imports `melo.api.TTS` without acc
 
 - [ ] **Step 8: Request separate model approval**
 
-Report the pinned Melo checkpoint (208 MB, MIT) and Chinese RoBERTa model (approximately 1.31 GB plus small tokenizer files, Apache-2.0), Hugging Face source, pickle-based weight format, hashes/revisions, and `%LOCALAPPDATA%\ProjectPodcast\models\melo` destination. Download only after explicit approval.
+Report the pinned Melo checkpoint (208 MB, MIT) and multilingual uncased BERT model (approximately 675 MB including tokenizer files, Apache-2.0), Hugging Face source, pickle-based weight format, hashes/revisions, and `%LOCALAPPDATA%\ProjectPodcast\models\melo` destination. Download only after explicit approval.
 
 ## Batch 4: Melo backend, preview, and end-to-end CLI
 

@@ -196,8 +196,10 @@ def _melo_model_component(layout: RuntimeLayout) -> ComponentStatus:
     required = [
         layout.melo_models / "MeloTTS-Chinese" / "config.json",
         layout.melo_models / "MeloTTS-Chinese" / "checkpoint.pth",
-        layout.melo_models / "chinese-roberta-wwm-ext-large" / "config.json",
-        layout.melo_models / "chinese-roberta-wwm-ext-large" / "pytorch_model.bin",
+        layout.melo_models / "bert-base-multilingual-uncased" / "config.json",
+        layout.melo_models / "bert-base-multilingual-uncased" / "pytorch_model.bin",
+        layout.melo_models / "bert-base-multilingual-uncased" / "tokenizer_config.json",
+        layout.melo_models / "bert-base-multilingual-uncased" / "vocab.txt",
     ]
     missing = [str(path) for path in required if not path.is_file()]
     if missing:

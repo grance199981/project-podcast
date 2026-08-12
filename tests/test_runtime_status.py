@@ -26,13 +26,15 @@ def _make_melo_runtime(layout: RuntimeLayout):
     layout.melo_python.parent.mkdir(parents=True)
     layout.melo_python.write_bytes(b"python")
     chinese = layout.melo_models / "MeloTTS-Chinese"
-    roberta = layout.melo_models / "chinese-roberta-wwm-ext-large"
+    multilingual_bert = layout.melo_models / "bert-base-multilingual-uncased"
     chinese.mkdir(parents=True)
-    roberta.mkdir(parents=True)
+    multilingual_bert.mkdir(parents=True)
     (chinese / "config.json").write_text("{}", encoding="utf-8")
     (chinese / "checkpoint.pth").write_bytes(b"weights")
-    (roberta / "config.json").write_text("{}", encoding="utf-8")
-    (roberta / "pytorch_model.bin").write_bytes(b"weights")
+    (multilingual_bert / "config.json").write_text("{}", encoding="utf-8")
+    (multilingual_bert / "pytorch_model.bin").write_bytes(b"weights")
+    (multilingual_bert / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+    (multilingual_bert / "vocab.txt").write_text("token\n", encoding="utf-8")
 
 
 def test_missing_runtime_lists_python_model_and_dependencies(tmp_path):
@@ -95,6 +97,32 @@ def test_melo_is_ready_only_with_dependencies_and_both_models(tmp_path):
 
     assert status.engines["melo"].status == "ready"
     assert all(item.ok for item in status.engines["melo"].components)
+
+
+def test_chinese_roberta_does_not_satisfy_melo_mixed_frontend(tmp_path):
+    layout = RuntimeLayout.from_root(tmp_path)
+    layout.melo_python.parent.mkdir(parents=True)
+    layout.melo_python.write_bytes(b"python")
+    chinese = layout.melo_models / "MeloTTS-Chinese"
+    obsolete = layout.melo_models / "chinese-roberta-wwm-ext-large"
+    chinese.mkdir(parents=True)
+    obsolete.mkdir(parents=True)
+    (chinese / "config.json").write_text("{}", encoding="utf-8")
+    (chinese / "checkpoint.pth").write_bytes(b"weights")
+    (obsolete / "config.json").write_text("{}", encoding="utf-8")
+    (obsolete / "pytorch_model.bin").write_bytes(b"weights")
+
+    status = inspect_runtime(
+        layout,
+        probe=lambda _: None,
+        melo_probe=lambda _: {"python": "3.9.18", "melotts": "0.1.2"},
+    )
+
+    assert status.engines["melo"].status == "broken"
+    model = next(
+        item for item in status.engines["melo"].components if item.name == "models"
+    )
+    assert "bert-base-multilingual-uncased" in model.detail
 
 
 def test_missing_one_voice_marks_existing_runtime_broken(tmp_path):
