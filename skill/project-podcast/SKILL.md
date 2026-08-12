@@ -72,7 +72,17 @@ Apply privacy filtering before reading candidate content.
 
 ## Workflow
 
-### 1. Resolve settings and output directory
+### 1. Check the shared local runtime
+
+Run `runtime-status` before requesting any TTS installation. The current-user runtime lives at `%LOCALAPPDATA%\ProjectPodcast` and is available for 所有项目复用.
+
+- When status is `ready`, proceed offline without asking again; a healthy, previously approved runtime must 不再重复请求批准.
+- When status is `missing` or `broken`, report the exact failed components and request explicit approval before `setup-runtime`.
+- 不得安装到当前项目 as a fallback. Do not use the current project's Python package state to decide whether the shared runtime exists.
+- Reuse `%LOCALAPPDATA%\ProjectPodcast\voice-previews` when the user wants to select a voice. Regenerate previews only when the user requests new voices.
+- Dependency installation and model download are separate approvals. A local model import does not authorize network access.
+
+### 2. Resolve settings and output directory
 
 Run `options` to inspect supported values. Resolve precedence as:
 
@@ -89,13 +99,13 @@ Create one run directory under:
 <project>/project-podcast/YYYY-MM-DD-<project>-<format>/
 ```
 
-### 2. Scan bounded project material
+### 3. Scan bounded project material
 
 Run `scan` with the project root and run directory. Prefer README, architecture and contributor docs, package metadata, selected docs, then a small number of entry/source files. Do not expand budgets merely because a repository is large.
 
 Inspect `scan.json`. If it contains too little useful material, explain the limitation rather than inventing content.
 
-### 3. Create and validate facts
+### 4. Create and validate facts
 
 Write `facts.json` as a JSON list. Each item must contain:
 
@@ -118,7 +128,7 @@ Use `kind`: `verified`, `documentation_claim`, `inference`, or `conflict`.
 
 Run `validate-facts`. Repair every error before script writing.
 
-### 4. Edit and validate the script
+### 5. Edit and validate the script
 
 Write structured `script.json` plus readable `transcript.md`.
 
@@ -138,15 +148,15 @@ Choose useful length automatically, normally 8–30 minutes. Do not pad sparse m
 
 Run `validate-script`. Repair every error before `synthesize`.
 
-### 5. Resolve local voice
+### 6. Resolve local voice
 
-Run `options` and check installed backends. The `fake` backend is for tests only; never present it as a production voice.
+Use the preceding `runtime-status` result, then run `options` through the shared runtime. The `fake` backend is for tests only; never present it as a production voice.
 
-If no production local backend is installed, preserve the transcript and ask for approval before installing Kokoro or downloading a named Mandarin voice. Do not begin a download in the same message as the request.
+If the shared production backend is missing or broken, preserve the transcript and ask for approval before `setup-runtime`. Name the dependencies, source, approximate size, license, and destination. Do not begin dependency installation or model download in the same message as the request, and never suggest project-local `pip install` commands.
 
 If the user asks to choose a voice, run `preview`, present every generated audio file, and wait for the selection. For dialogue, offer curated complementary pairs.
 
-### 6. Synthesize and export
+### 7. Synthesize and export
 
 Run `synthesize` only after facts and script validate. Pass the resolved speed. Reuse valid cached WAV segments. If pronunciation or speed changes, regenerate affected segments only.
 

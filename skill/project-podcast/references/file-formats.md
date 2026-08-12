@@ -53,3 +53,21 @@ The written transcript retains the original term. Only TTS receives the spoken r
 - `<project>-<format>.mp4`: alternate single final file with 1280×720 cover video, H.264/AAC, and burned Chinese subtitles
 
 `output.format` defaults to `mp3`. Set it to `mp4` only for an explicit subtitle/video request. The bedtime preset resolves `tts.speed` to `0.80`; other presets use `1.0`, and a current request may override it within `0.7` to `1.2`.
+
+## Current-user shared runtime
+
+The default root is `%LOCALAPPDATA%\ProjectPodcast`; `PROJECT_PODCAST_HOME` may override it explicitly.
+
+```text
+ProjectPodcast/
+├── runtime/                 # dedicated Python environment
+├── models/huggingface/     # shared offline Kokoro cache
+├── voice-previews/          # reusable local voice samples
+├── state.json               # installed component index
+├── setup.lock               # setup/repair mutex
+└── logs/                    # redacted setup diagnostics only
+```
+
+`state.json` uses schema version 1 and records runtime versions, model repository/revision/license/path, eight Mandarin voices, preview count, installation and health-check timestamps, and whether the model came from a local import or an explicitly approved download. It is an index only: `runtime-status` also probes the real Python, dependencies, FFmpeg, model files, and every required voice.
+
+Never place README content, source code, facts, transcripts, synthesis segments, or final MP3/MP4 files under this shared root. Those remain in `<project>/project-podcast/...`.

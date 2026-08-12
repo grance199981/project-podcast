@@ -12,6 +12,7 @@ The installable skill is in `skill/project-podcast/`. Tests, packaging metadata,
 - Spoken-form normalization for technical text
 - Semantic, resumable audio segmentation
 - Local TTS backend interface and consistent voice previews
+- One current-user runtime and model cache shared by every local project
 - Kokoro adapter that runs offline and refuses silent weight downloads
 - FFmpeg MP3 export with loudness normalization, cover, and ID3 metadata
 - Opt-in 1280×720 H.264/AAC cover video with locally burned Chinese subtitles
@@ -30,23 +31,19 @@ python -m venv .venv
 
 Python 3.11 or newer is supported by the core helpers. Kokoro 0.9.4 currently requires Python 3.10–3.12, so use Python 3.12 for real local synthesis. Core development dependencies do not include a speech model.
 
-Check FFmpeg separately:
+The repository virtual environment is for development and tests only. Production synthesis must not install Kokoro into each project.
+
+## Current-user Kokoro runtime
+
+The installed Skill uses one dedicated runtime under `%LOCALAPPDATA%\ProjectPodcast` for every project owned by the current Windows user. Check it from any directory:
 
 ```powershell
-ffmpeg -version
+python "$env:USERPROFILE\.codex\skills\project-podcast\scripts\project_podcast.py" runtime-status
 ```
 
-If FFmpeg is absent, synthesis can still retain WAV segments, but MP3 export will stop with an actionable error. Installation must be approved before changing the machine.
+When status is `ready`, use it offline without another installation prompt. When status is `missing` or `broken`, review the printed dependency, source, size, license, and destination manifest before approving `setup-runtime`. Dependency installation requires `--allow-network`; a model download requires the separate `--allow-model-download` approval. Prefer `--model-source` when an approved local Kokoro cache already exists.
 
-## Local Kokoro setup
-
-Do not install the optional extra or obtain weights without explicit user approval. After approval:
-
-```powershell
-& '.\.venv\Scripts\python.exe' -m pip install -e '.[kokoro]'
-```
-
-The selected Mandarin voice weights may require a separate download. Before that download, report the voice identifier, source, approximate size, license reference, and destination. The runtime forces Hugging Face offline mode so a missing weight produces an error instead of an implicit network request.
+The shared directory contains only the dedicated Python runtime, Hugging Face model cache, reusable `voice-previews`, state, lock, and redacted setup diagnostics. README content, source code, scripts, WAV segments, and final MP3/MP4 outputs remain in their project directories.
 
 ## Program choices
 
@@ -104,7 +101,7 @@ The original term remains in the readable transcript; only the TTS form changes.
 
 ## CLI examples
 
-From the repository root:
+Development commands from the repository root:
 
 ```powershell
 & '.\.venv\Scripts\python.exe' -m project_podcast options

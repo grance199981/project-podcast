@@ -57,3 +57,24 @@ def test_skill_explains_subtitle_and_speed_choices():
     assert "默认" in text
     assert "明确" in text
     assert text.index("选择") < text.index("默认")
+
+
+def test_skill_uses_one_user_global_runtime_without_repeat_approval():
+    text = SKILL.read_text(encoding="utf-8")
+    for phrase in (
+        "runtime-status",
+        "%LOCALAPPDATA%\\ProjectPodcast",
+        "所有项目复用",
+        "不再重复请求批准",
+        "不得安装到当前项目",
+        "setup-runtime",
+        "voice-previews",
+    ):
+        assert phrase in text
+    assert text.index("runtime-status") < text.index("synthesize")
+
+
+def test_skill_contains_readable_chinese_instead_of_mojibake():
+    text = SKILL.read_text(encoding="utf-8")
+    for broken in ("鍏堟彁", "鐫″墠", "鏈湴", "鈫?"):
+        assert broken not in text
