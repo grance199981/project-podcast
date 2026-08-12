@@ -52,7 +52,7 @@ def test_openai_default_prompt_mentions_skill_name():
 
 def test_skill_explains_subtitle_and_speed_choices():
     text = SKILL.read_text(encoding="utf-8")
-    for phrase in ("MP3", "MP4", "烧录字幕", "0.88", "0.7", "1.2", "本地"):
+    for phrase in ("MP3", "MP4", "烧录字幕", "0.80", "0.7", "1.2", "本地"):
         assert phrase in text
     assert "默认" in text
     assert "明确" in text

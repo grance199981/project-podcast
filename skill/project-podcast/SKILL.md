@@ -27,7 +27,7 @@ Defaults reduce friction; they do not remove choice.
 
 Output defaults to one MP3. Only when the user explicitly asks for subtitles, video, visible text, or equivalent behavior, output one MP4 with 烧录字幕 instead; do not also create a user-facing MP3. Both paths keep all project content and media processing 本地 by default.
 
-The bedtime preset uses speed `0.88`. Other presets use `1.0`. If the user mentions that speech is too fast or slow, offer or apply an explicit speed in the supported `0.7` to `1.2` range.
+The bedtime preset uses speed `0.80`. Other presets use `1.0`. If the user mentions that speech is too fast or slow, offer or apply an explicit speed in the supported `0.7` to `1.2` range.
 
 Current user voice preferences are: solo `zm_yunyang`; blended solo `zm_yunxi,zm_yunjian`; dialogue host `zf_xiaoyi` with guest `zm_yunyang`. Explicit instructions override these values.
 
@@ -41,7 +41,7 @@ Offer these presets:
 
 | Preset | content | style | format | speed |
 |---|---|---|---|---|
-| 睡前了解（默认） | auto/accessible | calm | solo | 0.88 |
+| 睡前了解（默认） | auto/accessible | calm | solo | 0.80 |
 | 通勤速听 | quick | energetic | dialogue | 1.0 |
 | 项目交接 | complete | rigorous | solo | 1.0 |
 | 技术深潜 | professional | rigorous/documentary | dialogue | 1.0 |

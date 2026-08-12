@@ -8,7 +8,7 @@ from project_podcast.models import ResolvedConfig
 
 
 PRESETS: dict[str, dict[str, Any]] = {
-    "bedtime": {"content": "auto", "style": "calm", "format": "solo", "speed": 0.88},
+    "bedtime": {"content": "auto", "style": "calm", "format": "solo", "speed": 0.80},
     "commute": {"content": "quick", "style": "energetic", "format": "dialogue", "speed": 1.0},
     "handoff": {"content": "complete", "style": "rigorous", "format": "solo", "speed": 1.0},
     "deep-dive": {"content": "professional", "style": "rigorous", "format": "dialogue", "speed": 1.0},

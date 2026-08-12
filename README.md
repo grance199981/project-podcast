@@ -15,7 +15,7 @@ The installable skill is in `skill/project-podcast/`. Tests, packaging metadata,
 - Kokoro adapter that runs offline and refuses silent weight downloads
 - FFmpeg MP3 export with loudness normalization, cover, and ID3 metadata
 - Opt-in 1280×720 H.264/AAC cover video with locally burned Chinese subtitles
-- Preset-aware speed: bedtime `0.88`, other presets `1.0`, with `0.7`–`1.2` override
+- Preset-aware speed: bedtime `0.80`, other presets `1.0`, with `0.7`–`1.2` override
 - JSON CLI suitable for reliable Codex orchestration
 
 Version 1 implements local synthesis. The provider boundary reserves cloud support, but no cloud TTS adapter ships yet; local failure never sends content to a remote service.

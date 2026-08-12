@@ -18,7 +18,7 @@ duration:
 tts:
   mode: local
   engine: kokoro
-  speed: 0.88
+  speed: 0.80
   voice: zm_yunyang
   blend_voice: zm_yunxi,zm_yunjian
   dialogue_host_voice: zf_xiaoyi
@@ -52,4 +52,4 @@ The written transcript retains the original term. Only TTS receives the spoken r
 - `<project>-<format>.mp3`: phone-friendly finished episode
 - `<project>-<format>.mp4`: alternate single final file with 1280×720 cover video, H.264/AAC, and burned Chinese subtitles
 
-`output.format` defaults to `mp3`. Set it to `mp4` only for an explicit subtitle/video request. The bedtime preset resolves `tts.speed` to `0.88`; other presets use `1.0`, and a current request may override it within `0.7` to `1.2`.
+`output.format` defaults to `mp3`. Set it to `mp4` only for an explicit subtitle/video request. The bedtime preset resolves `tts.speed` to `0.80`; other presets use `1.0`, and a current request may override it within `0.7` to `1.2`.

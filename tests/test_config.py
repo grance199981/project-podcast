@@ -57,7 +57,7 @@ def test_invalid_duration_is_rejected():
 
 
 def test_bedtime_uses_slower_default_speed():
-    assert resolve_config().speed == 0.88
+    assert resolve_config().speed == 0.80
 
 
 def test_other_presets_keep_normal_speed():
