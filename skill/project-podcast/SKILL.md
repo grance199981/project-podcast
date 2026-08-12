@@ -1,6 +1,6 @@
 ---
 name: project-podcast
-description: Turn a local software project or README into a grounded Chinese solo or dialogue podcast and export a phone-friendly MP3. Use when the user asks to listen to, narrate, explain, summarize, or make a podcast/audio episode from a local code project, repository, README.md, or project documentation.
+description: Turn a local software project or README into a grounded Chinese solo or dialogue podcast and export a phone-friendly MP3 or burned-subtitle MP4. Use when the user asks to listen to, narrate, explain, summarize, subtitle, or make a podcast/audio/video episode from a local code project, repository, README.md, or project documentation.
 ---
 
 # Project Podcast
@@ -15,11 +15,19 @@ python scripts/project_podcast.py <command> <arguments>
 
 ## Interaction contract
 
+先提醒用户拥有选择权；只有用户没有明确指定某个维度时，才使用默认值。
+
+Tell the user they have a choice before describing any default. The user may change the preset, content depth, style, solo/dialogue format, voice, speed, and MP3/MP4 output. Defaults apply only when that dimension was not specified.
+
 When the user does not specify options, proceed without a questionnaire and say:
 
 > 将使用“睡前了解”预设：通俗内容、舒缓风格、单人讲解、本地 Yunyang 音色，时长根据项目规模自动控制在 8–30 分钟。你也可以随时切换节目预设、内容深度、表达风格、节目结构或音色。
 
 Defaults reduce friction; they do not remove choice.
+
+Output defaults to one MP3. Only when the user explicitly asks for subtitles, video, visible text, or equivalent behavior, output one MP4 with 烧录字幕 instead; do not also create a user-facing MP3. Both paths keep all project content and media processing 本地 by default.
+
+The bedtime preset uses speed `0.88`. Other presets use `1.0`. If the user mentions that speech is too fast or slow, offer or apply an explicit speed in the supported `0.7` to `1.2` range.
 
 Current user voice preferences are: solo `zm_yunyang`; blended solo `zm_yunxi,zm_yunjian`; dialogue host `zf_xiaoyi` with guest `zm_yunyang`. Explicit instructions override these values.
 
@@ -31,19 +39,21 @@ Current user voice preferences are: solo `zm_yunyang`; blended solo `zm_yunxi,zm
 
 Offer these presets:
 
-| Preset | content | style | format |
-|---|---|---|---|
-| 睡前了解（默认） | auto/accessible | calm | solo |
-| 通勤速听 | quick | energetic | dialogue |
-| 项目交接 | complete | rigorous | solo |
-| 技术深潜 | professional | rigorous/documentary | dialogue |
-| 轻松导览 | accessible | humorous | dialogue |
+| Preset | content | style | format | speed |
+|---|---|---|---|---|
+| 睡前了解（默认） | auto/accessible | calm | solo | 0.88 |
+| 通勤速听 | quick | energetic | dialogue | 1.0 |
+| 项目交接 | complete | rigorous | solo | 1.0 |
+| 技术深潜 | professional | rigorous/documentary | dialogue | 1.0 |
+| 轻松导览 | accessible | humorous | dialogue | 1.0 |
 
 When advanced controls are requested, show:
 
 - `content`: `auto`, `quick`, `accessible`, `complete`, `professional`
 - `style`: `calm`, `friendly`, `humorous`, `rigorous`, `energetic`, `documentary`
 - `format`: `solo`, `dialogue`
+- speed: `0.7` to `1.2`
+- output: default `MP3`, or explicit burned-subtitle `MP4`
 - voice: every installed local voice, or curated voice pairs for dialogue
 
 ## Privacy rules
@@ -138,11 +148,15 @@ If the user asks to choose a voice, run `preview`, present every generated audio
 
 ### 6. Synthesize and export
 
-Run `synthesize` only after facts and script validate. Reuse valid cached WAV segments. If pronunciation changes, regenerate affected segments only.
+Run `synthesize` only after facts and script validate. Pass the resolved speed. Reuse valid cached WAV segments. If pronunciation or speed changes, regenerate affected segments only.
 
-Run `export` to create a 112 kbps spoken-word MP3 with normalized loudness, title, date, preset, and cover art. If FFmpeg is missing, preserve WAV files and ask before installing it.
+For the default audio path, run `export` to create a 112 kbps spoken-word MP3 with normalized loudness, title, date, preset, and cover art.
 
-After validating the final file, update `latest.txt` and report the absolute MP3 path. In Codex desktop, render the local MP3 so it can be played directly.
+For an explicit subtitle/video request, run `export --output-format mp4` with an `.mp4` output. It creates a 1280×720 H.264/AAC cover video with always-visible burned Chinese subtitles. `captions.srt` remains an internal review artifact; identify the MP4 as the one final file to send to the phone. Subtitle timing uses verified display text and real WAV durations and does not use speech recognition or a cloud service.
+
+If FFmpeg or a Chinese font is missing, preserve WAV, transcript, and SRT artifacts and report the actionable error. Do not silently export a video without subtitles.
+
+After validating the final file, update `latest.txt` and report the absolute MP3 or MP4 path. In Codex desktop, render the local media so it can be played directly.
 
 ## Failure behavior
 
@@ -150,5 +164,5 @@ After validating the final file, update `latest.txt` and report the absolute MP3
 - Retry only the failed segment.
 - Reuse scan and facts after a voice change.
 - Reuse scan after a style change; regenerate script and audio.
-- Never mark an episode complete until the MP3 exists and metadata can be read.
+- Never mark an episode complete until the selected MP3 or MP4 exists and can be decoded.
 - State clearly when source material is insufficient, documentation conflicts, a model is missing, or FFmpeg is unavailable.

@@ -14,6 +14,8 @@ The installable skill is in `skill/project-podcast/`. Tests, packaging metadata,
 - Local TTS backend interface and consistent voice previews
 - Kokoro adapter that runs offline and refuses silent weight downloads
 - FFmpeg MP3 export with loudness normalization, cover, and ID3 metadata
+- Opt-in 1280×720 H.264/AAC cover video with locally burned Chinese subtitles
+- Preset-aware speed: bedtime `0.88`, other presets `1.0`, with `0.7`–`1.2` override
 - JSON CLI suitable for reliable Codex orchestration
 
 Version 1 implements local synthesis. The provider boundary reserves cloud support, but no cloud TTS adapter ships yet; local failure never sends content to a remote service.
@@ -85,6 +87,7 @@ output:
 ```
 
 Natural-language instructions for the current run have the highest priority.
+MP3 remains the default single delivery file. An explicit subtitle or video request selects one burned-subtitle MP4 instead.
 
 ## Privacy controls
 
@@ -128,7 +131,9 @@ project-podcast/
     └── segments/
 ```
 
-Only the MP3 needs to be copied to a phone. Supporting artifacts enable review, correction, and partial regeneration.
+Only the selected final MP3 or MP4 needs to be copied to a phone. Supporting artifacts enable review, correction, and partial regeneration.
+
+When subtitle mode is explicitly selected, the run also contains `captions.srt` for auditing and the single file to copy is the MP4. Subtitle timing is derived locally from the verified script and actual WAV durations; it does not use speech recognition or upload project content.
 
 ## Version 1 exclusions
 
