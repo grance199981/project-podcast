@@ -11,6 +11,10 @@ def get_backend(name: str) -> TTSBackend:
         from project_podcast.tts.kokoro import KokoroBackend
 
         return KokoroBackend()
+    if name == "kokoro-bilingual":
+        from project_podcast.tts.kokoro_bilingual import KokoroBilingualBackend
+
+        return KokoroBilingualBackend()
     raise ValueError(f"unknown TTS backend: {name}; no fallback was attempted")
 
 

@@ -10,7 +10,7 @@ import pytest
 from project_podcast.tts import get_backend
 from project_podcast.tts.base import generate_voice_previews
 from project_podcast.tts.fake import FakeBackend
-from project_podcast.tts.kokoro import KOKORO_VOICES, KokoroBackend
+from project_podcast.tts.kokoro import ENGLISH_VOICES, KOKORO_VOICES, KokoroBackend
 
 
 def test_fake_backend_lists_two_local_voices():
@@ -111,3 +111,28 @@ def test_kokoro_catalog_contains_all_eight_mandarin_voices():
         "zm_yunxia",
         "zm_yunyang",
     ]
+
+
+def test_kokoro_english_catalog_starts_with_recommended_voice():
+    assert [voice.id for voice in ENGLISH_VOICES] == [
+        "af_heart",
+        "af_bella",
+        "am_fenrir",
+    ]
+
+
+def test_kokoro_english_refuses_to_trigger_spacy_download(monkeypatch, tmp_path):
+    original = importlib.util.find_spec
+    monkeypatch.setenv("PROJECT_PODCAST_HOME", str(tmp_path / "shared"))
+
+    def fake_find_spec(name: str):
+        if name == "kokoro":
+            return object()
+        if name == "en_core_web_sm":
+            return None
+        return original(name)
+
+    monkeypatch.setattr(importlib.util, "find_spec", fake_find_spec)
+
+    with pytest.raises(RuntimeError, match="English G2P"):
+        KokoroBackend(language="en")
