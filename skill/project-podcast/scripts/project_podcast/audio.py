@@ -45,7 +45,7 @@ def build_ffmpeg_command(
     output_file: Path,
     ffmpeg_path: str | None = None,
 ) -> list[str]:
-    executable = ffmpeg_path or shutil.which("ffmpeg")
+    executable = ffmpeg_path or shutil.which("ffmpeg") or _bundled_ffmpeg()
     if not executable:
         raise RuntimeError("FFmpeg is not installed; WAV segments were preserved")
     return [
@@ -68,6 +68,16 @@ def build_ffmpeg_command(
         "112k",
         str(output_file),
     ]
+
+
+def _bundled_ffmpeg() -> str | None:
+    try:
+        import imageio_ffmpeg
+
+        executable = imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, RuntimeError, OSError):
+        return None
+    return executable if Path(executable).is_file() else None
 
 
 def write_concat_manifest(paths: Sequence[Path], manifest_path: Path) -> Path:

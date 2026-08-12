@@ -41,6 +41,15 @@ def test_ffmpeg_command_has_spoken_word_output_settings(tmp_path):
     assert command[-1].endswith("episode.mp3")
 
 
+def test_ffmpeg_command_uses_bundled_runtime_when_path_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr("project_podcast.audio.shutil.which", lambda _: None)
+    command = build_ffmpeg_command(
+        concat_file=tmp_path / "segments.txt",
+        output_file=tmp_path / "episode.mp3",
+    )
+    assert "imageio_ffmpeg" in command[0].lower()
+
+
 def test_concat_manifest_uses_absolute_paths(tmp_path):
     first = tmp_path / "one.wav"
     second = tmp_path / "two.wav"
@@ -60,7 +69,6 @@ def test_cover_is_created_at_podcast_size(tmp_path):
         assert image.size == (1400, 1400)
 
 
-@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 def test_export_creates_mp3_with_title_and_cover(tmp_path):
     backend = FakeBackend()
     segments = []
