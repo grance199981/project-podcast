@@ -1,9 +1,12 @@
 import json
+import subprocess
 
 from project_podcast.runtime_paths import RuntimeLayout
 from project_podcast.runtime_status import (
     REQUIRED_MANDARIN_VOICES,
     inspect_runtime,
+    probe_melo_runtime,
+    probe_runtime,
     read_state,
     write_state,
 )
@@ -35,6 +38,30 @@ def _make_melo_runtime(layout: RuntimeLayout):
     (multilingual_bert / "pytorch_model.bin").write_bytes(b"weights")
     (multilingual_bert / "tokenizer_config.json").write_text("{}", encoding="utf-8")
     (multilingual_bert / "vocab.txt").write_text("token\n", encoding="utf-8")
+
+
+def test_runtime_probes_allow_slow_windows_cold_imports(monkeypatch, tmp_path):
+    observed_timeouts = []
+
+    def fake_run(command, **kwargs):
+        observed_timeouts.append(kwargs["timeout"])
+        payload = (
+            {"python": "3.12.13", "kokoro": "0.9.4", "ffmpeg": "ffmpeg"}
+            if "import kokoro" in command[-1]
+            else {"python": "3.9.18", "melotts": "0.1.2", "torch": "2.8.0"}
+        )
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            stdout=json.dumps(payload),
+            stderr="",
+        )
+
+    monkeypatch.setattr("project_podcast.runtime_status.subprocess.run", fake_run)
+
+    assert "error" not in probe_runtime(tmp_path / "python.exe")
+    assert "error" not in probe_melo_runtime(tmp_path / "python.exe")
+    assert observed_timeouts == [90, 90]
 
 
 def test_missing_runtime_lists_python_model_and_dependencies(tmp_path):

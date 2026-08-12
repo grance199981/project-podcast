@@ -21,6 +21,8 @@ REQUIRED_MANDARIN_VOICES = (
     "zm_yunyang",
 )
 
+RUNTIME_PROBE_TIMEOUT_SECONDS = 90
+
 
 @dataclass(frozen=True)
 class ComponentStatus:
@@ -107,7 +109,7 @@ def probe_runtime(python: Path) -> dict[str, str]:
             text=True,
             capture_output=True,
             check=False,
-            timeout=30,
+            timeout=RUNTIME_PROBE_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"error": str(exc)}
@@ -144,7 +146,7 @@ def probe_melo_runtime(python: Path) -> dict[str, str]:
             text=True,
             capture_output=True,
             check=False,
-            timeout=30,
+            timeout=RUNTIME_PROBE_TIMEOUT_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"error": str(exc)}
