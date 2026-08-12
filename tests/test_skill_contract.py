@@ -74,9 +74,19 @@ def test_skill_uses_one_user_global_runtime_without_repeat_approval():
     assert text.index("runtime-status") < text.index("synthesize")
 
 
-def test_skill_contains_readable_chinese_instead_of_mojibake():
+def test_skill_is_readable_utf8_and_uses_trigger_only_description():
     text = SKILL.read_text(encoding="utf-8")
-    for broken in ("鍏堟彁", "鐫″墠", "鏈湴", "鈫?"):
+    frontmatter = yaml.safe_load(text.split("---", 2)[1])
+    assert frontmatter["description"].startswith("Use when ")
+    assert "export" not in frontmatter["description"].lower()
+    for phrase in (
+        "先提醒用户拥有选择权",
+        "睡前了解（默认）",
+        "不得自动切换到云端",
+        "所有项目复用",
+    ):
+        assert phrase in text
+    for broken in ("鍏", "鐫", "涓嶅", "鈫", "脳"):
         assert broken not in text
 
 
