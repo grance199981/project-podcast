@@ -67,6 +67,21 @@ def test_readmes_state_windows_first_and_no_silent_cloud_fallback():
     assert "不会静默" in chinese
 
 
+def test_both_readmes_disclose_model_sources_sizes_and_licenses():
+    for document in (_text(ENGLISH), _text(CHINESE)):
+        for phrase in (
+            "hexgrad/Kokoro-82M",
+            "331 MB",
+            "myshell-ai/MeloTTS-Chinese",
+            "208 MB",
+            "google-bert/bert-base-multilingual-uncased",
+            "675 MB",
+            "Apache-2.0",
+            "MIT",
+        ):
+            assert phrase in document
+
+
 def test_third_party_notices_name_runtime_models_and_license_boundary():
     text = _text(NOTICES)
     for phrase in (
