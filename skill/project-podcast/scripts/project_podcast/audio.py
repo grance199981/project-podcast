@@ -70,6 +70,77 @@ def build_ffmpeg_command(
     ]
 
 
+def find_chinese_font() -> Path:
+    candidates = (
+        Path("C:/Windows/Fonts/msyh.ttc"),
+        Path("C:/Windows/Fonts/msyhbd.ttc"),
+        Path("C:/Windows/Fonts/simhei.ttf"),
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    raise RuntimeError("no supported Chinese font was found for burned subtitles")
+
+
+def build_mp4_command(
+    *,
+    concat_file: Path,
+    cover_file: Path,
+    subtitle_file: Path,
+    output_file: Path,
+    ffmpeg_path: str | None = None,
+    font_name: str = "Microsoft YaHei",
+) -> list[str]:
+    executable = ffmpeg_path or shutil.which("ffmpeg") or _bundled_ffmpeg()
+    if not executable:
+        raise RuntimeError("FFmpeg is not installed; WAV and subtitle files were preserved")
+    subtitle_name = subtitle_file.name.replace("'", r"\'")
+    video_filter = (
+        "[0:v]scale=720:720:force_original_aspect_ratio=decrease,"
+        "pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x111827,"
+        f"subtitles=filename='{subtitle_name}':"
+        f"force_style='FontName={font_name},FontSize=30,MarginV=42,Outline=2,Shadow=1,Alignment=2'[v];"
+        "[1:a]loudnorm=I=-18:LRA=7:TP=-1.5[a]"
+    )
+    return [
+        executable,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-loop",
+        "1",
+        "-i",
+        str(cover_file),
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(concat_file),
+        "-filter_complex",
+        video_filter,
+        "-map",
+        "[v]",
+        "-map",
+        "[a]",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "25",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+        "-shortest",
+        str(output_file),
+    ]
+
+
 def _bundled_ffmpeg() -> str | None:
     try:
         import imageio_ffmpeg
@@ -204,4 +275,48 @@ def export_mp3(
         cover_path=cover_path,
     )
     manifest.unlink(missing_ok=True)
+    return output_file
+
+
+def export_subtitled_mp4(
+    segment_paths: Sequence[Path],
+    output_file: Path,
+    *,
+    cover_path: Path,
+    subtitle_path: Path,
+    ffmpeg_path: str | None = None,
+) -> Path:
+    for path in segment_paths:
+        validation = validate_wav(path)
+        if not validation.ok:
+            raise ValueError(f"invalid segment {path}: {validation.reason}")
+    if not cover_path.is_file() or not subtitle_path.is_file():
+        raise ValueError("cover and subtitle files are required for MP4 export")
+    font_path = find_chinese_font()
+    font_name = "SimHei" if font_path.stem.lower() == "simhei" else "Microsoft YaHei"
+    output_file.parent.mkdir(parents=True, exist_ok=True)
+    local_subtitle = output_file.with_name("captions.srt")
+    if subtitle_path.resolve() != local_subtitle.resolve():
+        shutil.copy2(subtitle_path, local_subtitle)
+    manifest = write_concat_manifest(segment_paths, output_file.with_suffix(".segments.txt"))
+    command = build_mp4_command(
+        concat_file=manifest,
+        cover_file=cover_path.resolve(),
+        subtitle_file=local_subtitle,
+        output_file=output_file.resolve(),
+        ffmpeg_path=ffmpeg_path,
+        font_name=font_name,
+    )
+    completed = subprocess.run(
+        command,
+        cwd=output_file.parent,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    manifest.unlink(missing_ok=True)
+    if completed.returncode != 0:
+        raise RuntimeError(f"FFmpeg MP4 export failed: {completed.stderr.strip()}")
+    if not output_file.is_file() or output_file.stat().st_size == 0:
+        raise RuntimeError("FFmpeg reported success but did not create an MP4")
     return output_file

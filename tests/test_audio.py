@@ -1,15 +1,19 @@
 import shutil
+import subprocess
 
 import pytest
 from mutagen.id3 import ID3
 
 from project_podcast.audio import (
     build_ffmpeg_command,
+    build_mp4_command,
     export_mp3,
+    export_subtitled_mp4,
     generate_cover,
     validate_wav,
     write_concat_manifest,
 )
+from project_podcast.subtitles import build_caption_cues, write_srt
 from project_podcast.tts.fake import FakeBackend
 
 
@@ -90,3 +94,54 @@ def test_export_creates_mp3_with_title_and_cover(tmp_path):
     tags = ID3(output)
     assert str(tags["TIT2"]) == "Demo Podcast"
     assert tags.getall("APIC")
+
+
+def test_mp4_command_burns_subtitles_and_uses_phone_compatible_codecs(tmp_path):
+    command = build_mp4_command(
+        concat_file=tmp_path / "segments.txt",
+        cover_file=tmp_path / "cover.png",
+        subtitle_file=tmp_path / "captions.srt",
+        output_file=tmp_path / "episode.mp4",
+        ffmpeg_path="ffmpeg",
+    )
+    joined = " ".join(command)
+    assert "subtitles" in joined
+    assert "libx264" in joined
+    assert "yuv420p" in joined
+    assert "aac" in joined
+    assert "+faststart" in joined
+    assert "1280:720" in joined
+
+
+def test_export_subtitled_mp4_decodes_from_unicode_space_path(tmp_path):
+    run_root = tmp_path / "中文路径 with space"
+    run_root.mkdir()
+    backend = FakeBackend()
+    segment_paths = []
+    caption_items = []
+    for index, text in enumerate(("第一段字幕。", "第二段字幕。")):
+        path = run_root / f"{index}.wav"
+        backend.synthesize(text, "fake-warm", path)
+        validation = validate_wav(path)
+        segment_paths.append(path)
+        caption_items.append((text, validation.frames / validation.sample_rate))
+    cover = generate_cover("演示项目", "睡前了解", "2026-08-12", run_root / "cover.png")
+    subtitles = write_srt(build_caption_cues(caption_items), run_root / "captions.srt")
+
+    output = export_subtitled_mp4(
+        segment_paths,
+        run_root / "episode.mp4",
+        cover_path=cover,
+        subtitle_path=subtitles,
+    )
+
+    assert output.stat().st_size > 1_000
+    import imageio_ffmpeg
+
+    decoded = subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-i", str(output), "-f", "null", "NUL"],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert decoded.returncode == 0, decoded.stderr
